@@ -1,0 +1,16 @@
+# Dependency directories
+node_modules/
+
+# Environment variables (Crucial for security)
+.env
+
+# Mac system files
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Optional: Coverage reports for testing
+coverage/
