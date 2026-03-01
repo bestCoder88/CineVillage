@@ -1,0 +1,47 @@
+<%- include("../partials/app-layout-start", {
+  title: `${hall.name} - Hall Detail`,
+  username: username,
+  includeFontAwesome: true,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Hall Detail</h1>
+  <div class="header-actions">
+    <a href="/halls" class="btn btn-secondary">Back to Halls</a>
+    <a href="/halls/<%= hall._id %>/edit" class="btn">Edit Hall</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <div class="detail-summary">
+    <h2><%= hall.name %></h2>
+    <% if (hall.underMaintenance) { %>
+      <span class="status-badge maintenance">Under Maintenance</span>
+    <% } else { %>
+      <span class="status-badge active">Active</span>
+    <% } %>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">Seat Plan</span>
+      <p><%= hall.seatPlan ? hall.seatPlan.name : "Unavailable" %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Total Seats</span>
+      <p><%= hall.seatPlan ? hall.seatPlan.totalSeats : "Unavailable" %></p>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <span class="detail-label">Seat Layout</span>
+    <% if (hall.seatPlan && hall.seatPlan.seatRows && hall.seatPlan.seatRows.length > 0) { %>
+      <%- include("../partials/seat-preview", { rows: hall.seatPlan.seatRows }) %>
+    <% } else { %>
+      <p>No seat layout preview available.</p>
+    <% } %>
+  </div>
+</div>
+
+<%- include("../partials/app-layout-end") %>

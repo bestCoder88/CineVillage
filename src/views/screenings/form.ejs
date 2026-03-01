@@ -1,0 +1,59 @@
+<%- include("../partials/app-layout-start", {
+  title: `${screening ? "Edit" : "Schedule"} Screening - CineVillage`,
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<h1><%= screening ? "Edit" : "Schedule" %> Screening</h1>
+
+<% if (errors && errors.length > 0) { %>
+<div class="alert alert-error">
+  <ul class="error-list">
+    <% errors.forEach((error) => { %>
+    <li><%= error %></li>
+    <% }) %>
+  </ul>
+</div>
+<% } %>
+
+<form method="POST" action="<%= screening ? `/screenings/${screening._id}` : '/screenings' %>" id="screeningForm">
+  <div class="form-group">
+    <label for="movieId">Movie</label>
+    <select id="movieId" name="movieId" required>
+      <option value="">Select a movie</option>
+      <% movies.forEach((movie) => { %>
+      <option value="<%= movie._id %>" <%= String(formData.movieId) === String(movie._id) ? "selected" : "" %> <%= movie.isSelectable ? "" : "disabled" %>>
+        <%= movie.title %> (<%= movie.durationMins %> mins)<%= movie.status === "Archived" ? " (Archived)" : "" %><%= movie.isCurrent && movie.status === "Archived" ? " - current selection" : "" %>
+      </option>
+      <% }) %>
+    </select>
+    <p class="form-help">Select an active movie. Existing archived selections can stay assigned, but new archived selections are blocked.</p>
+  </div>
+
+  <div class="form-group">
+    <label for="hallId">Hall</label>
+    <select id="hallId" name="hallId" required>
+      <option value="">Select a hall</option>
+      <% halls.forEach((hall) => { %>
+      <option value="<%= hall._id %>" <%= String(formData.hallId) === String(hall._id) ? "selected" : "" %> <%= hall.isSelectable ? "" : "disabled" %>>
+        <%= hall.name %><%= hall.underMaintenance ? " (Under Maintenance)" : "" %><%= hall.isCurrent && hall.underMaintenance ? " - current selection" : "" %>
+      </option>
+      <% }) %>
+    </select>
+    <p class="form-help">Select an available hall. Existing halls under maintenance can stay assigned, but new maintenance hall selections are blocked.</p>
+  </div>
+
+  <div class="form-group">
+    <label for="startAt">Start Time</label>
+    <input type="datetime-local" id="startAt" name="startAt" required value="<%= formData.startAt || '' %>" />
+    <p class="form-help">Select the date and time when the screening starts</p>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn">Save Screening</button>
+    <a href="/screenings" class="btn btn-secondary">Cancel</a>
+  </div>
+</form>
+
+<%- include("../partials/app-layout-end") %>

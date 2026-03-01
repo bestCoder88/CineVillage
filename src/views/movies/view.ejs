@@ -1,0 +1,57 @@
+<%- include("../partials/app-layout-start", {
+  title: `${movie.title} - Movie Detail`,
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Movie Detail</h1>
+  <div class="header-actions">
+    <a href="/movies" class="btn btn-secondary">Back to Movies</a>
+    <a href="/movies/<%= movie._id %>/edit" class="btn">Edit Movie</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <div class="detail-hero">
+    <% if (movie.posterImage) { %>
+      <img src="<%= movie.posterImage %>" alt="<%= movie.title %>" class="detail-poster" />
+    <% } else { %>
+      <div class="detail-poster detail-poster-placeholder">No Image</div>
+    <% } %>
+
+    <div class="detail-summary">
+      <h2><%= movie.title %></h2>
+      <% if (movie.status === "Now Showing") { %>
+        <span class="status-badge active">Now Showing</span>
+      <% } else if (movie.status === "Coming Soon") { %>
+        <span class="status-badge status-badge-coming-soon">Coming Soon</span>
+      <% } else { %>
+        <span class="status-badge status-badge-archived">Archived</span>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">Genre</span>
+      <p><%= movie.genre %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Duration</span>
+      <p><%= movie.durationMins %> mins</p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Rating</span>
+      <p><%= movie.rating %></p>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <span class="detail-label">Description</span>
+    <p><%= movie.description %></p>
+  </div>
+</div>
+
+<%- include("../partials/app-layout-end") %>

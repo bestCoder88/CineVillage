@@ -1,0 +1,59 @@
+<%- include("../partials/app-layout-start", {
+  title: "Halls - CineVillage",
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Cinema Halls</h1>
+  <div class="header-actions">
+    <a href="/seat-plans" class="btn btn-secondary">Seat Plans</a>
+    <a href="/halls/create" class="btn">+ Create New Hall</a>
+  </div>
+</div>
+
+<% if (halls.length === 0) { %>
+<div class="empty-state">
+  <p>No halls found. Create your first hall to get started.</p>
+</div>
+<% } else { %>
+<div class="table-scroll">
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Hall Name</th>
+      <th>Status</th>
+      <th>Seat Plan</th>
+      <th>No. of Seats</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% halls.forEach(hall => { %>
+    <tr>
+      <td><strong><%= hall.name %></strong></td>
+      <td>
+        <% if (hall.underMaintenance) { %>
+          <span class="status-badge maintenance">Under Maintenance</span>
+        <% } else { %>
+          <span class="status-badge active">Active</span>
+        <% } %>
+      </td>
+      <td><%= hall.seatPlan ? hall.seatPlan.name : "Unavailable" %></td>
+      <td><%= hall.seatPlan ? hall.seatPlan.totalSeats : "Unavailable" %></td>
+      <td class="action-buttons">
+         <a href="/halls/<%= hall._id %>/view" class="btn-icon btn-view" title="View">●</a>
+         <a href="/halls/<%= hall._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
+         <form method="POST" action="/halls/<%= hall._id %>/delete" class="inline-form">
+           <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this hall?')" title="Delete">×</button>
+         </form>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>
+
+<%- include("../partials/app-layout-end") %>

@@ -1,0 +1,70 @@
+<%- include("../partials/app-layout-start", {
+  title: `${plan ? "Edit" : "Create"} Seat Plan - CineVillage`,
+  username: username,
+  includeFontAwesome: true,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
+}) %>
+
+<h1><%= plan ? "Edit" : "Create" %> Seat Plan</h1>
+
+<% if (errors && errors.length > 0) { %>
+<div class="alert alert-error">
+  <ul class="error-list">
+    <% errors.forEach((error) => { %>
+    <li><%= error %></li>
+    <% }) %>
+  </ul>
+</div>
+<% } %>
+
+<form
+  method="POST"
+  action="<%= plan ? `/seat-plans/${plan._id}` : '/seat-plans' %>"
+  id="seatPlanForm"
+  data-seat-editor
+>
+  <div class="form-group">
+    <label for="name">Seat Plan Name</label>
+    <input type="text" id="name" name="name" required value="<%= planName %>" />
+  </div>
+
+
+  <div class="seat-builder">
+    <h2>Seat Configuration</h2>
+
+    <div class="seat-type-legend">
+      <div class="legend-item">
+        <i class="fas fa-couch seat-standard"></i>
+        <span>Standard</span>
+      </div>
+      <div class="legend-item">
+        <i class="fas fa-wheelchair seat-wheelchair"></i>
+        <span>Wheelchair</span>
+      </div>
+      <p class="legend-hint">Click any seat to change its type</p>
+    </div>
+
+    <div class="row-controls">
+      <div id="rowList" data-seat-editor-row-list></div>
+      <button type="button" class="btn btn-secondary" id="addRowBtn" data-seat-editor-add-row>+ Add Row</button>
+    </div>
+
+    <div class="seat-preview">
+      <h3>Seat Preview</h3>
+      <div id="seatMap" data-seat-editor-map></div>
+    </div>
+  </div>
+
+  <input type="hidden" name="seatRows" id="seatRowsData" data-seat-editor-input />
+
+  <div class="form-actions">
+    <button type="submit" class="btn">Save Seat Plan</button>
+    <a href="/seat-plans" class="btn btn-secondary">Cancel</a>
+  </div>
+
+  <script id="seat-editor-rows" type="application/json" data-seat-editor-initial><%- serializedSeatRows %></script>
+</form>
+
+<script src="/js/seat-editor.js"></script>
+
+<%- include("../partials/app-layout-end") %>

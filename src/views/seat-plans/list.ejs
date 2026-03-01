@@ -1,0 +1,52 @@
+<%- include("../partials/app-layout-start", {
+  title: "Seat Plans - CineVillage",
+  username: username,
+  includeFontAwesome: true,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Seat Plans</h1>
+  <a href="/seat-plans/create" class="btn">+ Create Seat Plan</a>
+</div>
+
+<% if (seatPlans.length === 0) { %>
+<div class="empty-state">
+  <p>No seat plans found. Create your first seat plan to reuse across halls.</p>
+</div>
+<% } else { %>
+<div class="entity-grid">
+  <% seatPlans.forEach((plan) => { %>
+  <div class="entity-card dark-card">
+    <div class="entity-card-header">
+      <h3><%= plan.name %></h3>
+      <span class="status-pill <%= plan.isActive ? 'active' : 'inactive' %>">
+        ● <%= plan.isActive ? 'Active' : 'Inactive' %>
+      </span>
+    </div>
+
+    <div class="entity-card-meta">
+      <div>
+        <span class="label">No of Seats</span>
+        <p><%= plan.totalSeats %></p>
+      </div>
+    </div>
+
+    <div class="entity-preview-box">
+      <%- include("../partials/seat-preview", { rows: plan.seatRows }) %>
+    </div>
+
+    <div class="entity-actions">
+      <a href="/seat-plans/<%= plan._id %>/edit" class="btn btn-secondary">Edit</a>
+      <form method="POST" action="/seat-plans/<%= plan._id %>/delete" class="inline-form">
+        <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this seat plan?')">
+          Delete
+        </button>
+      </form>
+    </div>
+  </div>
+  <% }) %>
+</div>
+<% } %>
+
+<%- include("../partials/app-layout-end") %>

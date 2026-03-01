@@ -1,0 +1,105 @@
+<style>
+  .screening-row-ok {
+    background-color: white;
+  }
+  .screening-row-issue {
+    background-color: #ffeded;
+  }
+</style>
+
+<%- include("../partials/app-layout-start", {
+  title: "Screenings - CineVillage",
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Manage Screenings</h1>
+  <div class="header-actions">
+    <a href="/screenings/create" class="btn">+ Schedule Screening</a>
+  </div>
+</div>
+
+<div class="filter-section" style="background: white; padding: 1rem; border-radius: 6px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+  <form method="GET" action="/screenings" style="display: flex; gap: 1rem; align-items: end; flex-wrap: wrap;">
+    <div style="flex: 1; min-width: 200px;">
+      <label for="hallId" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Filter by Hall</label>
+      <select id="hallId" name="hallId" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px;">
+        <option value="">All Halls</option>
+        <% halls.forEach(hall => { %>
+          <option value="<%= hall._id %>" <%= filters.hallId === String(hall._id) ? 'selected' : '' %>><%= hall.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 200px;">
+      <label for="date" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Filter by Date</label>
+      <input type="date" id="date" name="date" value="<%= filters.date %>" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px;">
+    </div>
+    <div>
+      <button type="submit" class="btn" style="margin: 0;">Apply Filters</button>
+      <a href="/screenings" class="btn btn-secondary" style="margin: 0;">Clear</a>
+    </div>
+  </form>
+</div>
+
+<% if (screenings.length === 0) { %>
+<div class="empty-state">
+  <p>No screenings found. Schedule your first screening to get started.</p>
+</div>
+<% } else { %>
+<div class="table-scroll">
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Movie</th>
+      <th>Hall</th>
+      <th>Start Time</th>
+      <th>End Time</th>
+      <th>Duration</th>
+      <th>Remark</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% screenings.forEach(screening => { %>
+      <% 
+        const movieArchived = screening.movie.status === 'Archived';
+        const hallMaintenance = screening.hall.underMaintenance;
+        let remark = '-';
+        if (movieArchived && hallMaintenance) {
+          remark = 'Action needed: Movie archived; Hall under maintenance';
+        } else if (movieArchived) {
+          remark = 'Action needed: Movie archived';
+        } else if (hallMaintenance) {
+          remark = 'Action needed: Hall under maintenance';
+        }
+        const rowClass = (movieArchived || hallMaintenance) ? 'screening-row-issue' : 'screening-row-ok';
+      %>
+    <tr class="<%= rowClass %>">
+      <td>
+     
+        <strong><%= screening.movie.title %></strong>
+      </td>
+      <td><%= screening.hall.name %></td>
+      <td><%= new Date(screening.startAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+      <td><%= new Date(screening.endAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+      <td><%= screening.movie.durationMins %> mins</td>
+      <td style="color: <%= (movieArchived || hallMaintenance) ? '#d97706' : '#6b7280' %>; font-size: 0.9rem;">
+        <%= remark %>
+      </td>
+      <td class="action-buttons">
+        <a href="/screenings/<%= screening._id %>/view" class="btn-icon btn-view" title="View">●</a>
+        <a href="/screenings/<%= screening._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
+        <form method="POST" action="/screenings/<%= screening._id %>/delete" class="inline-form">
+          <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this screening?')" title="Delete">×</button>
+        </form>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>
+
+<%- include("../partials/app-layout-end") %>

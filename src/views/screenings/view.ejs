@@ -1,0 +1,53 @@
+<%- include("../partials/app-layout-start", {
+  title: `Screening Detail - CineVillage`,
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Screening Detail</h1>
+  <div class="header-actions">
+    <a href="/screenings" class="btn btn-secondary">Back to Screenings</a>
+    <a href="/screenings/<%= screening._id %>/edit" class="btn">Edit Screening</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <div class="detail-hero">
+    <% if (screening.movie.posterImage) { %>
+      <img src="<%= screening.movie.posterImage %>" alt="<%= screening.movie.title %>" class="detail-poster" />
+    <% } else { %>
+      <div class="detail-poster detail-poster-placeholder">No Image</div>
+    <% } %>
+
+    <div class="detail-summary">
+      <h2><%= screening.movie.title %></h2>
+      <p style="color: #6b7280; margin: 0.5rem 0;">
+        <%= screening.movie.genre %> • <%= screening.movie.rating %> • <%= screening.movie.durationMins %> mins
+      </p>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">Hall</span>
+      <p><%= screening.hall.name %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Start Time</span>
+      <p><%= new Date(screening.startAt).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }) %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">End Time</span>
+      <p><%= new Date(screening.endAt).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }) %></p>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <span class="detail-label">Movie Description</span>
+    <p><%= screening.movie.description %></p>
+  </div>
+</div>
+
+<%- include("../partials/app-layout-end") %>
