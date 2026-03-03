@@ -5,6 +5,27 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
 }) %>
 
+<%
+  const scheduledDurationMins = Math.round((new Date(screening.endAt) - new Date(screening.startAt)) / 60000);
+  const currentMovieDurationMins = Number(screening.movie.durationMins);
+  const hasDurationDrift = Number.isFinite(currentMovieDurationMins) && currentMovieDurationMins !== scheduledDurationMins;
+%>
+
+<style>
+  .duration-drift-badge {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid #facc15;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+</style>
+
 <div class="page-header">
   <h1>Screening Detail</h1>
   <div class="header-actions">
@@ -24,7 +45,10 @@
     <div class="detail-summary">
       <h2><%= screening.movie.title %></h2>
       <p style="color: #6b7280; margin: 0.5rem 0;">
-        <%= screening.movie.genre %> • <%= screening.movie.rating %> • <%= screening.movie.durationMins %> mins
+        <%= screening.movie.genre %> • <%= screening.movie.rating %> • <%= scheduledDurationMins %> mins
+        <% if (hasDurationDrift) { %>
+          <span class="duration-drift-badge" title="Current movie duration differs from this scheduled slot.">Duration changed</span>
+        <% } %>
       </p>
     </div>
   </div>

@@ -317,6 +317,146 @@
   color: #f2f2f2;
 }
 
+.status-pill.maintenance {
+  background: #ffa500;
+  color: #fff;
+}
+
+/* Summary Grid */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.75rem;
+}
+
+.summary-card {
+  background: white;
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summary-content {
+  flex: 1;
+}
+
+.summary-label {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.summary-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.summary-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.summary-icon.active {
+  background: #d4f5e9;
+  color: #16a34a;
+}
+
+.summary-icon.warning {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.summary-icon.info {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+/* Search Panel */
+.search-panel {
+  background: white;
+  border-radius: 8px;
+  padding: 1.25rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.5rem;
+}
+
+.search-group {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.search-input {
+  flex: 1;
+  padding: 0.6rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #3498db;
+}
+
+/* Table Enhancements */
+.metric-value {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.metric-label {
+  font-size: 0.8rem;
+  color: #6b7280;
+  margin-left: 0.25rem;
+}
+
+.table-date {
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.text-light {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+.page-subtitle {
+  color: #6b7280;
+  font-size: 0.95rem;
+  margin: 0.5rem 0 0;
+}
+
+/* Seat Plan Cell */
+.seat-plan-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.seat-plan-name {
+  color: #3498db;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.seat-plan-name:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 900px) {
   .page-header {
     flex-direction: column;
@@ -334,14 +474,36 @@
   .entity-card-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
 
-@media (max-width: 640px) {
-  .entity-card-meta {
+  .summary-grid {
     grid-template-columns: 1fr;
   }
 
-  .detail-hero {
+  .search-group {
     flex-direction: column;
   }
+
+  .search-input {
+    width: 100%;
+  }
+}
+
+/* Section headers */
+.section-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #2c3e50;
+  margin: 0;
+}
+
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.section-note {
+  font-size: 0.75rem;
+  color: #6c757d;
+  font-weight: 400;
 }

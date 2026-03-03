@@ -6,6 +6,7 @@ const hallRoutes = require("./routes/halls");
 const seatPlanRoutes = require("./routes/seatPlans");
 const movieRoutes = require("./routes/movies");
 const screeningRoutes = require("./routes/screenings");
+const dashboardController = require("./controllers/dashboardController");
 const requireAuth = require("./middlewares/requireAuth");
 
 const app = express();
@@ -46,12 +47,8 @@ app.use("/seat-plans", requireAuth, seatPlanRoutes);
 app.use("/movies", requireAuth, movieRoutes);
 app.use("/screenings", requireAuth, screeningRoutes);
 
-// Protected route - Home
-app.get("/", requireAuth, (req, res) => {
-  res.render("home/index", {
-    username: req.session.username,
-  });
-});
+// Protected route - Dashboard (Home)
+app.get("/", requireAuth, dashboardController.showDashboard);
 
 // 404 Error handler
 app.use((req, res) => {

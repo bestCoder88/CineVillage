@@ -1,13 +1,11 @@
-<% const seatRows = rows || []; %>
-<div class="seat-layout-preview">
-  <% seatRows.forEach((row) => { %>
-  <div class="seat-row compact">
-    <span class="row-label"><%= row.row %></span>
-    <div class="seats">
-      <% row.seats.forEach((seat) => { %>
-      <i class="fas <%= seat.type === 'wheelchair' ? 'fa-wheelchair' : 'fa-couch' %> seat-icon <%= seat.type === 'wheelchair' ? 'seat-wheelchair' : 'seat-standard' %>"></i>
-      <% }) %>
-    </div>
-  </div>
-  <% }) %>
-</div>
+<% const seatRows = rows || []; const previewOptions =
+{compact: typeof compact === "boolean" ? compact : true, showRightLabel: typeof showRightLabel === "boolean" ? showRightLabel : false
+
+}; const encodedRows = encodeURIComponent(JSON.stringify(seatRows)); const
+encodedOptions = encodeURIComponent(JSON.stringify(previewOptions)); %>
+<div
+  class="seat-layout-preview"
+  data-seat-preview
+  data-seat-rows="<%= encodedRows %>"
+  data-seat-preview-options="<%= encodedOptions %>"
+></div>

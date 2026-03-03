@@ -5,17 +5,241 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
 }) %>
 
+<style>
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(180px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .summary-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.85rem 1rem;
+  }
+
+  .summary-label {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #6b7280;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .summary-value {
+    margin: 0.3rem 0 0;
+    font-size: 1.4rem;
+    color: #111827;
+    font-weight: 700;
+  }
+
+  .tab-row {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    flex-wrap: wrap;
+  }
+
+  .tab-link {
+    display: inline-block;
+    padding: 0.42rem 0.8rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #374151;
+    background: #f9fafb;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .tab-link:hover {
+    background: #f3f4f6;
+  }
+
+  .tab-link.active {
+    background: #fff;
+    border-color: #9ca3af;
+    color: #111827;
+  }
+
+  .search-panel {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-form {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 250px;
+    padding: 0.6rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .seat-plan-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .seat-plan-name {
+    color: #3498db;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.9rem;
+  }
+
+  .seat-plan-name:hover {
+    text-decoration: underline;
+  }
+
+  .seat-preview-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 200px;
+  }
+
+  .seat-preview-compact .seat-row {
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+  }
+
+  .seat-preview-compact .seat-icon {
+    font-size: 0.5rem;
+    opacity: 0.6;
+  }
+
+  .seat-preview-compact .seat-icon.seat-standard {
+    color: #6b7280;
+  }
+
+  .seat-preview-compact .seat-icon.seat-wheelchair {
+    color: #3498db;
+  }
+
+  .metric-value {
+    font-weight: 600;
+  }
+
+  .metric-value.zero {
+    color: #9ca3af;
+  }
+
+  .metric-value.active {
+    color: #111827;
+  }
+
+  .metric-label {
+    font-size: 0.8rem;
+    color: #6b7280;
+    margin-left: 0.25rem;
+  }
+
+  .table-date {
+    color: #6b7280;
+    font-size: 0.875rem;
+  }
+
+  .text-light {
+    color: #9ca3af;
+    font-style: italic;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .status-active {
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+  }
+
+  .status-maintenance {
+    color: #6b7280;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+  }
+</style>
+
 <div class="page-header">
   <h1>Cinema Halls</h1>
   <div class="header-actions">
-    <a href="/seat-plans" class="btn btn-secondary">Seat Plans</a>
     <a href="/halls/create" class="btn">+ Create New Hall</a>
   </div>
 </div>
 
+<div class="summary-grid">
+  <div class="summary-card">
+    <div class="summary-label">Active Halls</div>
+    <div class="summary-value"><%= summary.active %></div>
+  </div>
+
+  <div class="summary-card">
+    <div class="summary-label">Under Maintenance</div>
+    <div class="summary-value"><%= summary.underMaintenance %></div>
+  </div>
+
+  <div class="summary-card">
+    <div class="summary-label">Total Seats</div>
+    <div class="summary-value"><%= summary.totalSeats.toLocaleString() %></div>
+  </div>
+</div>
+
+<div class="search-panel">
+  <form method="GET" action="/halls" class="search-form">
+    <% if (filters.status && filters.status !== 'all') { %>
+      <input type="hidden" name="status" value="<%= filters.status %>" />
+    <% } %>
+    <select name="q" class="search-input" onchange="this.form.submit()">
+      <option value="">All Halls</option>
+      <% allHallNames.forEach(name => { %>
+        <option value="<%= name %>" <%= filters.q === name ? 'selected' : '' %>><%= name %></option>
+      <% }) %>
+    </select>
+    <% if (filters.q) { %>
+      <a href="/halls?status=<%= filters.status || 'all' %>" class="btn btn-secondary">Clear</a>
+    <% } %>
+  </form>
+</div>
+
+<div class="tab-row">
+  <a href="/halls?status=all<%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %>" class="tab-link <%= filters.status === 'all' ? 'active' : '' %>">All</a>
+  <a href="/halls?status=active<%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %>" class="tab-link <%= filters.status === 'active' ? 'active' : '' %>">Active</a>
+  <a href="/halls?status=maintenance<%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %>" class="tab-link <%= filters.status === 'maintenance' ? 'active' : '' %>">Under Maintenance</a>
+</div>
+
 <% if (halls.length === 0) { %>
 <div class="empty-state">
-  <p>No halls found. Create your first hall to get started.</p>
+  <% if (filters.q) { %>
+    <p>No halls found matching "<%= filters.q %>". <a href="/halls">Clear search</a></p>
+  <% } else { %>
+    <p>No halls found. Create your first hall to get started.</p>
+  <% } %>
 </div>
 <% } else { %>
 <div class="table-scroll">
@@ -26,6 +250,8 @@
       <th>Status</th>
       <th>Seat Plan</th>
       <th>No. of Seats</th>
+      <th>Today's Screenings</th>
+      <th>Last Updated</th>
       <th>Actions</th>
     </tr>
   </thead>
@@ -35,13 +261,60 @@
       <td><strong><%= hall.name %></strong></td>
       <td>
         <% if (hall.underMaintenance) { %>
-          <span class="status-badge maintenance">Under Maintenance</span>
+          <span class="status-pill status-maintenance">
+            <i class="fa-solid fa-wrench"></i>
+            Under Maintenance
+          </span>
         <% } else { %>
-          <span class="status-badge active">Active</span>
+          <span class="status-pill status-active">
+            <i class="fa-solid fa-circle-check"></i>
+            Active
+          </span>
         <% } %>
       </td>
-      <td><%= hall.seatPlan ? hall.seatPlan.name : "Unavailable" %></td>
-      <td><%= hall.seatPlan ? hall.seatPlan.totalSeats : "Unavailable" %></td>
+      <td>
+        <% if (hall.seatPlan) { %>
+          <div class="seat-plan-cell">
+            <a href="/seat-plans/<%= hall.seatPlan._id %>" class="seat-plan-name">
+              <%= hall.seatPlan.name %>
+            </a>
+            <% if (hall.seatPlan.seatRows && hall.seatPlan.seatRows.length > 0) { %>
+              <div class="seat-preview-compact">
+                <% hall.seatPlan.seatRows.forEach(row => { %>
+                  <div class="seat-row">
+                    <% row.seats.forEach(seat => { %>
+                      <i class="fas <%= seat.type === 'wheelchair' ? 'fa-wheelchair' : 'fa-couch' %> seat-icon <%= seat.type === 'wheelchair' ? 'seat-wheelchair' : 'seat-standard' %>"></i>
+                    <% }) %>
+                  </div>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        <% } else { %>
+          <span class="text-light">Unavailable</span>
+        <% } %>
+      </td>
+      <td>
+        <% if (hall.seatPlan) { %>
+          <span class="metric-value"><%= hall.seatPlan.totalSeats %></span>
+          <span class="metric-label">seats</span>
+        <% } else { %>
+          <span class="text-light">&mdash;</span>
+        <% } %>
+      </td>
+      <td>
+        <span class="metric-value <%= hall.todayScreeningsCount === 0 ? 'zero' : 'active' %>"><%= hall.todayScreeningsCount %></span>
+        <span class="metric-label"><%= hall.todayScreeningsCount === 1 ? 'screening' : 'screenings' %></span>
+      </td>
+      <td>
+        <span class="table-date"><%= new Date(hall.updatedAt).toLocaleString('en-GB', { 
+          day: '2-digit', 
+          month: '2-digit', 
+          year: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        }) %></span>
+      </td>
       <td class="action-buttons">
          <a href="/halls/<%= hall._id %>/view" class="btn-icon btn-view" title="View">●</a>
          <a href="/halls/<%= hall._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>

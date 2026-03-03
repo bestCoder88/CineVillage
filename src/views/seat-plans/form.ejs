@@ -28,30 +28,45 @@
     <input type="text" id="name" name="name" required value="<%= planName %>" />
   </div>
 
-
   <div class="seat-builder">
-    <h2>Seat Configuration</h2>
-
-    <div class="seat-type-legend">
-      <div class="legend-item">
-        <i class="fas fa-couch seat-standard"></i>
-        <span>Standard</span>
+    <div class="seat-builder-intro">
+      <div>
+        <h2>Seat Configuration</h2>
+        <p class="seat-builder-copy">Build a reusable seating layout for halls. Row labels stay on the left, and seat types can be adjusted directly in the editor.</p>
       </div>
-      <div class="legend-item">
-        <i class="fas fa-wheelchair seat-wheelchair"></i>
-        <span>Wheelchair</span>
+      <div class="seat-type-legend">
+        <div class="legend-item">
+          <i class="fas fa-couch seat-standard"></i>
+          <span>Standard</span>
+        </div>
+        <div class="legend-item">
+          <i class="fas fa-wheelchair seat-wheelchair"></i>
+          <span>Wheelchair</span>
+        </div>
       </div>
-      <p class="legend-hint">Click any seat to change its type</p>
     </div>
 
-    <div class="row-controls">
-      <div id="rowList" data-seat-editor-row-list></div>
-      <button type="button" class="btn btn-secondary" id="addRowBtn" data-seat-editor-add-row>+ Add Row</button>
-    </div>
+    <div class="seat-builder-layout">
+      <section class="seat-builder-panel">
+        <div class="panel-heading">
+          <h3>Editor</h3>
+          <p class="panel-copy">Add rows, rename them, and click seats to switch their type.</p>
+        </div>
+        <div class="row-controls">
+          <div id="rowList" data-seat-editor-row-list></div>
+          <button type="button" class="btn btn-secondary" id="addRowBtn" data-seat-editor-add-row>Add Row</button>
+        </div>
+      </section>
 
-    <div class="seat-preview">
-      <h3>Seat Preview</h3>
-      <div id="seatMap" data-seat-editor-map></div>
+      <aside class="seat-preview-panel">
+        <div class="panel-heading">
+          <h3>Live Preview</h3>
+          <p class="panel-copy">This is how the layout will be reused across hall and screening views.</p>
+        </div>
+        <div id="seatMap" data-seat-editor-map>
+          <%- include("../partials/seat-preview", { rows: previewRows, compact: false, showRightLabel: true }) %>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -65,6 +80,7 @@
   <script id="seat-editor-rows" type="application/json" data-seat-editor-initial><%- serializedSeatRows %></script>
 </form>
 
+<script src="/js/seat-preview.js"></script>
 <script src="/js/seat-editor.js"></script>
 
 <%- include("../partials/app-layout-end") %>

@@ -151,26 +151,17 @@
   }
 
   function renderPreview(elements, state) {
-    elements.seatMap.innerHTML = state.rows
-      .map(
-        (row) => `
-          <div class="seat-row">
-            <span class="row-label">${escapeHtml(row.row)}</span>
-            <div class="seats">
-              ${row.seats
-                .map((seat) => {
-                  const seatType = getSeatTypeConfig(seat.type);
-                  return `
-                    <i class="fas ${seatType.icon} seat-icon ${seatType.className}"></i>
-                  `;
-                })
-                .join("")}
-            </div>
-            <span class="row-label">${escapeHtml(row.row)}</span>
-          </div>
-        `,
-      )
-      .join("");
+    if (!window.SeatPreview || !window.SeatPreview.renderSeatPreviewHTML) {
+      return;
+    }
+
+    elements.seatMap.innerHTML = window.SeatPreview.renderSeatPreviewHTML(
+      state.rows,
+      {
+        compact: false,
+        showRightLabel: true,
+      },
+    );
   }
 
   function renderRows(elements, state) {

@@ -5,6 +5,7 @@ const router = express.Router();
 
 router.get("/", seatPlanController.listSeatPlans);
 router.get("/create", seatPlanController.createForm);
+router.get("/:id", seatPlanController.viewSeatPlan);
 router.post("/", seatPlanController.createSeatPlan);
 router.get("/:id/edit", seatPlanController.editForm);
 router.post("/:id", seatPlanController.updateSeatPlan);

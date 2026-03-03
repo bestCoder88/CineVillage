@@ -1,0 +1,71 @@
+<%- include("../partials/app-layout-start", {
+  title: `${plan.name} - Seat Plan Detail`,
+  username: username,
+  includeFontAwesome: true,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Seat Plan Detail</h1>
+  <div class="header-actions">
+    <a href="/seat-plans" class="btn btn-secondary">Back to Seat Plans</a>
+    <a href="/seat-plans/<%= plan._id %>/edit" class="btn">Edit Seat Plan</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <div class="detail-summary">
+    <h2><%= plan.name %></h2>
+    <% if (assignedHalls.length > 0) { %>
+      <span class="status-badge active">Active</span>
+    <% } else { %>
+      <span class="status-badge inactive">Unused</span>
+    <% } %>
+  </div>
+
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">Total Seats</span>
+      <p><%= plan.totalSeats %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Accessible Seats</span>
+      <p><%= accessibleSeats %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Assigned Halls</span>
+      <p><%= assignedHalls.length %></p>
+    </div>
+  </div>
+
+  <div class="detail-section">
+    <span class="detail-label">Seat Layout Preview</span>
+    <% if (plan.seatRows && plan.seatRows.length > 0) { %>
+      <%- include("../partials/seat-preview", { rows: plan.seatRows, compact: false, showRightLabel: true }) %>
+    <% } else { %>
+      <p>No seat layout preview available.</p>
+    <% } %>
+  </div>
+
+  <div class="detail-section">
+    <span class="detail-label">Used By Halls</span>
+    <% if (assignedHalls.length > 0) { %>
+      <ul class="usage-list">
+        <% assignedHalls.forEach((hall) => { %>
+          <li>
+            <a href="/halls/<%= hall._id %>/view"><%= hall.name %></a>
+            <% if (hall.underMaintenance) { %>
+              <span class="status-badge inactive">Under Maintenance</span>
+            <% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>No halls are currently using this seat plan.</p>
+    <% } %>
+  </div>
+</div>
+
+<script src="/js/seat-preview.js"></script>
+
+<%- include("../partials/app-layout-end") %>

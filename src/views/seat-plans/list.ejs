@@ -5,47 +5,237 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
 }) %>
 
+<style>
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .summary-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .summary-label {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #6b7280;
+    font-weight: 600;
+  }
+
+  .summary-value {
+    margin: 0.25rem 0 0;
+    font-size: 1.1rem;
+    color: #111827;
+    font-weight: 700;
+  }
+
+  .search-panel {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-form {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .tab-row {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 0.9rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    flex-wrap: wrap;
+  }
+
+  .tab-link {
+    display: inline-block;
+    padding: 0.42rem 0.8rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #374151;
+    background: #f9fafb;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .tab-link:hover {
+    background: #f3f4f6;
+  }
+
+  .tab-link.active {
+    background: #fff;
+    border-color: #9ca3af;
+    color: #111827;
+  }
+
+  .status-pill {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .status-active {
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+  }
+
+  .status-unused {
+    color: #6b7280;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+  }
+
+  .usage-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.88rem;
+    color: #374151;
+  }
+
+  .usage-list li {
+    margin-bottom: 0.1rem;
+  }
+
+  .cell-subtext {
+    display: block;
+    margin-top: 0.15rem;
+    color: #6b7280;
+    font-size: 0.78rem;
+  }
+</style>
+
 <div class="page-header">
   <h1>Seat Plans</h1>
-  <a href="/seat-plans/create" class="btn">+ Create Seat Plan</a>
+  <div class="header-actions">
+    <a href="/seat-plans/create" class="btn">+ Create Seat Plan</a>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <div class="summary-card">
+    <p class="summary-label">In Use</p>
+    <p class="summary-value"><%= summary.inUse %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Unused</p>
+    <p class="summary-value"><%= summary.unused %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Total Seats Across Plans</p>
+    <p class="summary-value"><%= summary.totalSeats %></p>
+  </div>
+</div>
+
+<div class="search-panel">
+  <form method="GET" action="/seat-plans" class="search-form">
+    <input type="hidden" name="usage" value="<%= filters.usage %>" />
+    <select name="q" class="search-input" onchange="this.form.submit()">
+      <option value="">All Seat Plans</option>
+      <% allSeatPlanNames.forEach(name => { %>
+        <option value="<%= name %>" <%= filters.q === name ? 'selected' : '' %>><%= name %></option>
+      <% }) %>
+    </select>
+    <% if (filters.q) { %>
+      <a href="/seat-plans?usage=<%= filters.usage %>" class="btn btn-secondary" style="margin: 0;">Clear</a>
+    <% } %>
+  </form>
+</div>
+
+<div class="tab-row">
+  <a href="/seat-plans?usage=all<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.usage === 'all' ? 'active' : '' %>">All</a>
+  <a href="/seat-plans?usage=in-use<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.usage === 'in-use' ? 'active' : '' %>">In Use</a>
+  <a href="/seat-plans?usage=unused<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.usage === 'unused' ? 'active' : '' %>">Unused</a>
 </div>
 
 <% if (seatPlans.length === 0) { %>
 <div class="empty-state">
-  <p>No seat plans found. Create your first seat plan to reuse across halls.</p>
+  <p>No seat plans found for this view.</p>
 </div>
 <% } else { %>
-<div class="entity-grid">
-  <% seatPlans.forEach((plan) => { %>
-  <div class="entity-card dark-card">
-    <div class="entity-card-header">
-      <h3><%= plan.name %></h3>
-      <span class="status-pill <%= plan.isActive ? 'active' : 'inactive' %>">
-        ● <%= plan.isActive ? 'Active' : 'Inactive' %>
-      </span>
-    </div>
-
-    <div class="entity-card-meta">
-      <div>
-        <span class="label">No of Seats</span>
-        <p><%= plan.totalSeats %></p>
-      </div>
-    </div>
-
-    <div class="entity-preview-box">
-      <%- include("../partials/seat-preview", { rows: plan.seatRows }) %>
-    </div>
-
-    <div class="entity-actions">
-      <a href="/seat-plans/<%= plan._id %>/edit" class="btn btn-secondary">Edit</a>
-      <form method="POST" action="/seat-plans/<%= plan._id %>/delete" class="inline-form">
-        <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this seat plan?')">
-          Delete
-        </button>
-      </form>
-    </div>
-  </div>
-  <% }) %>
+<div class="table-scroll">
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Seat Plan Name</th>
+      <th>No. of Seats</th>
+      <th>Accessible Seats</th>
+      <th>Used By (Halls)</th>
+      <th>Status</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% seatPlans.forEach(plan => { %>
+      <% 
+        const accessibleSeats = plan.seatRows.reduce((sum, row) => {
+          return sum + row.seats.filter(seat => seat.type === 'wheelchair').length;
+        }, 0);
+      %>
+    <tr>
+      <td><strong><%= plan.name %></strong></td>
+      <td>
+        <strong><%= plan.totalSeats %></strong>
+        <span class="cell-subtext"></span>
+      </td>
+      <td>
+        <strong><%= accessibleSeats %></strong>
+        <span class="cell-subtext"></span>
+      </td>
+      <td>
+        <% if (plan.usageCount > 0) { %>
+          <ul class="usage-list">
+            <% plan.usedBy.forEach(hallName => { %>
+              <li><%= hallName %></li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <span style="color: #9ca3af; font-size: 0.88rem;">—</span>
+        <% } %>
+      </td>
+      <td>
+        <% if (plan.isInUse) { %>
+          <span class="status-pill status-active">In Use – <%= plan.usageCount %> <%= plan.usageCount === 1 ? 'hall' : 'halls' %></span>
+        <% } else { %>
+          <span class="status-pill status-unused">Unused</span>
+        <% } %>
+      </td>
+      <td class="action-buttons">
+        <a href="/seat-plans/<%= plan._id %>" class="btn-icon btn-view" title="View">●</a>
+        <a href="/seat-plans/<%= plan._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
+        <form method="POST" action="/seat-plans/<%= plan._id %>/delete" class="inline-form">
+          <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this seat plan?')" title="Delete">×</button>
+        </form>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
 </div>
 <% } %>
 

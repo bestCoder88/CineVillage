@@ -44,7 +44,7 @@ const seatPlanSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    isActive: {
+    isAvailable: {
       type: Boolean,
       default: true,
     },

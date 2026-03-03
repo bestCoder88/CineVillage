@@ -22,26 +22,39 @@
       <span class="status-badge active">Active</span>
     <% } %>
   </div>
-
   <div class="detail-grid">
     <div class="detail-item">
       <span class="detail-label">Seat Plan</span>
-      <p><%= hall.seatPlan ? hall.seatPlan.name : "Unavailable" %></p>
+      <p>
+        <% if (hall.seatPlan) { %>
+          <a href="/seat-plans/<%= hall.seatPlan._id %>/view"><%= hall.seatPlan.name %></a>
+        <% } else { %>
+          Unavailable
+        <% } %>
+      </p>
     </div>
     <div class="detail-item">
       <span class="detail-label">Total Seats</span>
       <p><%= hall.seatPlan ? hall.seatPlan.totalSeats : "Unavailable" %></p>
     </div>
-  </div>
-
-  <div class="detail-section">
-    <span class="detail-label">Seat Layout</span>
-    <% if (hall.seatPlan && hall.seatPlan.seatRows && hall.seatPlan.seatRows.length > 0) { %>
-      <%- include("../partials/seat-preview", { rows: hall.seatPlan.seatRows }) %>
-    <% } else { %>
-      <p>No seat layout preview available.</p>
-    <% } %>
+    <div class="detail-item">
+      <span class="detail-label">Wheelchair Seats</span>
+      <p><%= hall.seatPlan ? wheelchairSeats : "Unavailable" %></p>
+    </div>
   </div>
 </div>
+
+<div class="detail-card">
+  <div class="detail-section">
+    <h3 class="section-title">Seat Layout Preview</h3>
+  </div>
+  <% if (hall.seatPlan && hall.seatPlan.seatRows && hall.seatPlan.seatRows.length > 0) { %>
+    <%- include("../partials/seat-preview", { rows: hall.seatPlan.seatRows }) %>
+  <% } else { %>
+    <p class="empty-message">No seat layout preview available.</p>
+  <% } %>
+</div>
+
+<script src="/js/seat-preview.js"></script>
 
 <%- include("../partials/app-layout-end") %>

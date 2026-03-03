@@ -1,11 +1,15 @@
 const Hall = require("../models/Hall");
 const SeatPlan = require("../models/SeatPlan");
 const Screening = require("../models/Screening");
+const { validateHallInput } = require("../utils/inputValidators");
 const {
   isValidObjectId,
   renderForm,
   renderErrorPage,
   isDuplicateKeyError,
+  escapeRegex,
+  asyncHandler,
+  requireEntity,
 } = require("../utils/controllerHelpers");
 
 function buildFormState({
@@ -28,8 +32,8 @@ function buildFormState({
 
 async function loadSeatPlans(selectedSeatPlanId = null) {
   const query = selectedSeatPlanId
-    ? { $or: [{ isActive: true }, { _id: selectedSeatPlanId }] }
-    : { isActive: true };
+    ? { $or: [{ isAvailable: true }, { _id: selectedSeatPlanId }] }
+    : { isAvailable: true };
 
   return SeatPlan.find(query).sort({ name: 1 });
 }
@@ -45,7 +49,7 @@ async function findAssignableSeatPlan(
   const query = { _id: seatPlanId };
 
   if (!allowInactive) {
-    query.isActive = true;
+    query.isAvailable = true;
   }
 
   return SeatPlan.findOne(query);
@@ -53,11 +57,84 @@ async function findAssignableSeatPlan(
 
 exports.listHalls = async (req, res) => {
   try {
-    const halls = await Hall.find()
-      .populate("seatPlan", "name totalSeats isActive")
-      .sort({ createdAt: -1 });
+    const { q, status } = req.query;
+    const searchTerm = typeof q === "string" ? q.trim() : "";
+    const statusFilter = status || "active";
 
-    res.render("halls/list", { halls, username: req.session.username });
+    // Fetch all hall names for the dropdown
+    const allHalls = await Hall.find().select("name").sort({ name: 1 }).lean();
+    const allHallNames = allHalls.map((h) => h.name);
+
+    const query = {};
+    if (searchTerm) {
+      query.name = { $regex: escapeRegex(searchTerm), $options: "i" };
+    }
+    if (statusFilter === "active") {
+      query.underMaintenance = false;
+    } else if (statusFilter === "maintenance") {
+      query.underMaintenance = true;
+    }
+
+    const halls = await Hall.find(query)
+      .populate("seatPlan", "name totalSeats seatRows")
+      .sort({ name: 1 });
+
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
+
+    const hallIds = halls.map((hall) => hall._id);
+    const todayScreeningsByHallId = {};
+
+    if (hallIds.length > 0) {
+      const todayScreeningCounts = await Screening.aggregate([
+        {
+          $match: {
+            hall: { $in: hallIds },
+            $and: [
+              { startAt: { $lte: endOfToday } },
+              { endAt: { $gte: startOfToday } },
+            ],
+          },
+        },
+        {
+          $group: {
+            _id: "$hall",
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+
+      todayScreeningCounts.forEach((entry) => {
+        todayScreeningsByHallId[String(entry._id)] = entry.count;
+      });
+    }
+
+    const hallsWithMetadata = halls.map((hall) => ({
+      ...(hall.toObject ? hall.toObject() : hall),
+      todayScreeningsCount: todayScreeningsByHallId[String(hall._id)] || 0,
+    }));
+
+    const activeHalls = halls.filter((h) => !h.underMaintenance).length;
+    const maintenanceHalls = halls.filter((h) => h.underMaintenance).length;
+    const totalSeatsAcross = halls.reduce(
+      (sum, hall) => sum + (hall.seatPlan?.totalSeats || 0),
+      0,
+    );
+
+    res.render("halls/list", {
+      halls: hallsWithMetadata,
+      allHallNames,
+      filters: { q: searchTerm, status: statusFilter },
+      summary: {
+        active: activeHalls,
+        underMaintenance: maintenanceHalls,
+        totalSeats: totalSeatsAcross,
+      },
+      username: req.session.username,
+    });
   } catch (error) {
     console.error("Error fetching halls:", error);
     return renderErrorPage(res, {
@@ -68,42 +145,27 @@ exports.listHalls = async (req, res) => {
   }
 };
 
-exports.viewHall = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Hall not found",
-    });
+exports.viewHall = asyncHandler(async (req, res) => {
+  const hall = await requireEntity(Hall, req.params.id, "Hall", {
+    populate: { path: "seatPlan", select: "name totalSeats seatRows" },
+  });
+
+  // Calculate wheelchair seats
+  let wheelchairSeats = 0;
+  if (hall.seatPlan && hall.seatPlan.seatRows) {
+    wheelchairSeats = hall.seatPlan.seatRows.reduce((sum, row) => {
+      return (
+        sum + row.seats.filter((seat) => seat.type === "wheelchair").length
+      );
+    }, 0);
   }
 
-  try {
-    const hall = await Hall.findById(req.params.id).populate(
-      "seatPlan",
-      "name totalSeats seatRows",
-    );
-
-    if (!hall) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Hall not found",
-      });
-    }
-
-    return res.render("halls/view", {
-      hall,
-      username: req.session.username,
-    });
-  } catch (error) {
-    console.error("Error fetching hall:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch hall",
-    });
-  }
-};
+  return res.render("halls/view", {
+    hall,
+    wheelchairSeats,
+    username: req.session.username,
+  });
+});
 
 exports.createForm = async (req, res) => {
   const seatPlans = await loadSeatPlans();
@@ -122,17 +184,9 @@ exports.createForm = async (req, res) => {
 };
 
 exports.createHall = async (req, res) => {
-  const { name, seatPlanId } = req.body;
-  const normalizedName = typeof name === "string" ? name.trim() : "";
-  const errors = [];
-
-  if (!normalizedName) {
-    errors.push("Hall name is required.");
-  }
-
-  if (!seatPlanId || !isValidObjectId(seatPlanId)) {
-    errors.push("Seat plan is required.");
-  }
+  const { errors, data, formData } = validateHallInput(req.body, {
+    isValidObjectId,
+  });
 
   const seatPlans = await loadSeatPlans();
 
@@ -144,16 +198,16 @@ exports.createHall = async (req, res) => {
         hall: null,
         req,
         errors,
-        hallName: normalizedName,
+        hallName: formData.hallName,
         seatPlans,
-        selectedSeatPlanId: seatPlanId || "",
+        selectedSeatPlanId: formData.selectedSeatPlanId,
       }),
       400,
     );
   }
 
   try {
-    const seatPlan = await findAssignableSeatPlan(seatPlanId);
+    const seatPlan = await findAssignableSeatPlan(data.seatPlanId);
 
     if (!seatPlan) {
       return renderForm(
@@ -163,16 +217,16 @@ exports.createHall = async (req, res) => {
           hall: null,
           req,
           errors: ["Selected seat plan is unavailable."],
-          hallName: normalizedName,
+          hallName: formData.hallName,
           seatPlans,
-          selectedSeatPlanId: seatPlanId,
+          selectedSeatPlanId: formData.selectedSeatPlanId,
         }),
         400,
       );
     }
 
     await Hall.create({
-      name: normalizedName,
+      name: data.name,
       seatPlan: seatPlan._id,
       underMaintenance: false,
     });
@@ -189,9 +243,9 @@ exports.createHall = async (req, res) => {
           hall: null,
           req,
           errors: ["A hall with this name already exists."],
-          hallName: normalizedName,
+          hallName: formData.hallName,
           seatPlans,
-          selectedSeatPlanId: seatPlanId,
+          selectedSeatPlanId: formData.selectedSeatPlanId,
         }),
         400,
       );
@@ -205,48 +259,22 @@ exports.createHall = async (req, res) => {
   }
 };
 
-exports.editForm = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Hall not found",
-    });
-  }
+exports.editForm = asyncHandler(async (req, res) => {
+  const hall = await requireEntity(Hall, req.params.id, "Hall");
+  const seatPlans = await loadSeatPlans(hall.seatPlan);
 
-  try {
-    const hall = await Hall.findById(req.params.id);
-
-    if (!hall) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Hall not found",
-      });
-    }
-
-    const seatPlans = await loadSeatPlans(hall.seatPlan);
-
-    return renderForm(
-      res,
-      "halls/form",
-      buildFormState({
-        hall,
-        req,
-        hallName: hall.name,
-        seatPlans,
-        selectedSeatPlanId: String(hall.seatPlan),
-      }),
-    );
-  } catch (error) {
-    console.error("Error fetching hall:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch hall",
-    });
-  }
-};
+  return renderForm(
+    res,
+    "halls/form",
+    buildFormState({
+      hall,
+      req,
+      hallName: hall.name,
+      seatPlans,
+      selectedSeatPlanId: String(hall.seatPlan),
+    }),
+  );
+});
 
 exports.updateHall = async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
@@ -267,21 +295,13 @@ exports.updateHall = async (req, res) => {
     });
   }
 
-  const { name, seatPlanId } = req.body;
-  const normalizedName = typeof name === "string" ? name.trim() : "";
-  const errors = [];
-
-  if (!normalizedName) {
-    errors.push("Hall name is required.");
-  }
-
-  if (!seatPlanId || !isValidObjectId(seatPlanId)) {
-    errors.push("Seat plan is required.");
-  }
+  const { errors, data, formData } = validateHallInput(req.body, {
+    isValidObjectId,
+  });
 
   const hallStub = {
     _id: req.params.id,
-    seatPlan: seatPlanId || hall.seatPlan,
+    seatPlan: data.seatPlanId || hall.seatPlan,
   };
   const seatPlans = await loadSeatPlans(hall.seatPlan);
 
@@ -293,17 +313,17 @@ exports.updateHall = async (req, res) => {
         hall: hallStub,
         req,
         errors,
-        hallName: normalizedName,
+        hallName: formData.hallName,
         seatPlans,
-        selectedSeatPlanId: seatPlanId || "",
+        selectedSeatPlanId: formData.selectedSeatPlanId,
       }),
       400,
     );
   }
 
   try {
-    const seatPlan = await findAssignableSeatPlan(seatPlanId, {
-      allowInactive: String(hall.seatPlan) === String(seatPlanId),
+    const seatPlan = await findAssignableSeatPlan(data.seatPlanId, {
+      allowInactive: String(hall.seatPlan) === String(data.seatPlanId),
     });
 
     if (!seatPlan) {
@@ -314,24 +334,20 @@ exports.updateHall = async (req, res) => {
           hall: hallStub,
           req,
           errors: ["Selected seat plan is unavailable."],
-          hallName: normalizedName,
+          hallName: formData.hallName,
           seatPlans,
-          selectedSeatPlanId: seatPlanId,
+          selectedSeatPlanId: formData.selectedSeatPlanId,
         }),
         400,
       );
     }
 
-    const underMaintenance =
-      req.body.underMaintenance === "true" ||
-      req.body.underMaintenance === true;
-
     const updatedHall = await Hall.findByIdAndUpdate(
       req.params.id,
       {
-        name: normalizedName,
+        name: data.name,
         seatPlan: seatPlan._id,
-        underMaintenance,
+        underMaintenance: data.underMaintenance,
       },
       {
         new: true,
@@ -359,9 +375,9 @@ exports.updateHall = async (req, res) => {
           hall: hallStub,
           req,
           errors: ["A hall with this name already exists."],
-          hallName: normalizedName,
+          hallName: formData.hallName,
           seatPlans,
-          selectedSeatPlanId: seatPlanId,
+          selectedSeatPlanId: formData.selectedSeatPlanId,
         }),
         400,
       );

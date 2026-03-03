@@ -29,7 +29,7 @@
       <option value="">Select a seat plan</option>
       <% seatPlans.forEach((plan) => { %>
       <option value="<%= plan._id %>" <%= String(selectedSeatPlanId) === String(plan._id) ? "selected" : "" %>>
-        <%= plan.name %> (<%= plan.totalSeats %> seats)<%= plan.isActive ? "" : " - inactive" %>
+        <%= plan.name %> (<%= plan.totalSeats %> seats)<%= plan.isAvailable ? "" : " - unavailable" %>
       </option>
       <% }) %>
     </select>

@@ -5,6 +5,148 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
 }) %>
 
+<style>
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .summary-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .summary-label {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #6b7280;
+    font-weight: 600;
+  }
+
+  .summary-value {
+    margin: 0.25rem 0 0;
+    font-size: 1.1rem;
+    color: #111827;
+    font-weight: 700;
+  }
+
+  .tab-row {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 0.9rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e5e7eb;
+    flex-wrap: wrap;
+  }
+
+  .tab-link {
+    display: inline-block;
+    padding: 0.42rem 0.8rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #374151;
+    background: #f9fafb;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .tab-link:hover {
+    background: #f3f4f6;
+  }
+
+  .tab-link.active {
+    background: #fff;
+    border-color: #9ca3af;
+    color: #111827;
+  }
+
+  .search-panel {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-form {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .status-pill {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .status-now-showing {
+    color: #166534;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+  }
+
+  .status-coming-soon {
+    color: #374151;
+    background: #f9fafb;
+    border: 1px solid #d1d5db;
+  }
+
+  .status-archived {
+    color: #9ca3af;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+  }
+
+  .movie-row-archived {
+    color: #6b7280;
+    background: #fafafa;
+  }
+
+  .poster-thumb,
+  .poster-placeholder {
+    width: 46px;
+    height: 68px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .poster-placeholder {
+    border: 1px solid #e5e7eb;
+    background: #f3f4f6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    color: #6b7280;
+  }
+
+  .cell-subtext {
+    display: block;
+    margin-top: 0.15rem;
+    color: #6b7280;
+    font-size: 0.78rem;
+  }
+</style>
+
 <div class="page-header">
   <h1>Manage Movies</h1>
   <div class="header-actions">
@@ -12,9 +154,40 @@
   </div>
 </div>
 
+<div class="summary-grid">
+  <div class="summary-card">
+    <p class="summary-label">Now Showing</p>
+    <p class="summary-value"><%= summary.nowShowing %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Coming Soon</p>
+    <p class="summary-value"><%= summary.comingSoon %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Archived</p>
+    <p class="summary-value"><%= summary.archived %></p>
+  </div>
+</div>
+
+<div class="search-panel">
+  <form method="GET" action="/movies" class="search-form">
+    <input type="hidden" name="tab" value="<%= filters.tab %>" />
+    <input type="search" name="q" value="<%= filters.q %>" class="search-input" placeholder="Search movies..." />
+    <button type="submit" class="btn" style="margin: 0;">Search</button>
+    <a href="/movies?tab=<%= filters.tab %>" class="btn btn-secondary" style="margin: 0;">Clear</a>
+  </form>
+</div>
+
+<div class="tab-row">
+  <a href="/movies?tab=now-showing<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'now-showing' ? 'active' : '' %>">Now Showing</a>
+  <a href="/movies?tab=coming-soon<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'coming-soon' ? 'active' : '' %>">Coming Soon</a>
+  <a href="/movies?tab=archived<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'archived' ? 'active' : '' %>">Archived</a>
+  <a href="/movies?tab=all<%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'all' ? 'active' : '' %>">All</a>
+</div>
+
 <% if (movies.length === 0) { %>
 <div class="empty-state">
-  <p>No movies found. Add your first movie to get started.</p>
+  <p>No movies found for this view.</p>
 </div>
 <% } else { %>
 <div class="table-scroll">
@@ -27,17 +200,30 @@
       <th>Duration</th>
       <th>Status</th>
       <th>Rating</th>
+      <th>Active Screenings</th>
+      <th>Last Updated</th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
     <% movies.forEach(movie => { %>
-    <tr>
+      <% 
+        const rowClass = movie.status === 'Archived' ? 'movie-row-archived' : '';
+        const updatedAtText = new Date(movie.updatedAt).toLocaleString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        });
+      %>
+    <tr class="<%= rowClass %>">
       <td>
         <% if (movie.posterImage) { %>
-          <img src="<%= movie.posterImage %>" alt="<%= movie.title %>" style="width: 50px; height: 75px; object-fit: cover; border-radius: 4px;">
+          <img src="<%= movie.posterImage %>" alt="<%= movie.title %>" class="poster-thumb" />
         <% } else { %>
-          <div style="width: 50px; height: 75px; background: #ddd; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #666;">No Image</div>
+          <div class="poster-placeholder">No Image</div>
         <% } %>
       </td>
       <td><strong><%= movie.title %></strong></td>
@@ -45,14 +231,19 @@
       <td><%= movie.durationMins %> mins</td>
       <td>
         <% if (movie.status === "Now Showing") { %>
-          <span class="status-badge active">Now Showing</span>
+          <span class="status-pill status-now-showing">Now Showing</span>
         <% } else if (movie.status === "Coming Soon") { %>
-          <span class="status-badge status-badge-coming-soon">Coming Soon</span>
+          <span class="status-pill status-coming-soon">Coming Soon</span>
         <% } else { %>
-          <span class="status-badge status-badge-archived">Archived</span>
+          <span class="status-pill status-archived">Archived</span>
         <% } %>
       </td>
       <td><%= movie.rating %></td>
+      <td>
+        <strong><%= movie.activeScreeningsCount %></strong>
+        <span class="cell-subtext"><%= movie.activeScreeningsCount === 1 ? 'screening' : 'screenings' %></span>
+      </td>
+      <td><%= updatedAtText %></td>
       <td class="action-buttons">
          <a href="/movies/<%= movie._id %>/view" class="btn-icon btn-view" title="View">●</a>
          <a href="/movies/<%= movie._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>

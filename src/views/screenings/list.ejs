@@ -1,12 +1,3 @@
-<style>
-  .screening-row-ok {
-    background-color: white;
-  }
-  .screening-row-issue {
-    background-color: #ffeded;
-  }
-</style>
-
 <%- include("../partials/app-layout-start", {
   title: "Screenings - CineVillage",
   username: username,
@@ -14,44 +5,330 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
 }) %>
 
+<style>
+  .page-subtitle {
+    margin: 0.35rem 0 0;
+    color: #6b7280;
+    font-size: 0.92rem;
+  }
+
+  .history-link {
+    color: #4b5563;
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+
+  .history-link:hover {
+    text-decoration: underline;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .summary-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem 0.9rem;
+  }
+
+  .summary-label {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #6b7280;
+    font-weight: 600;
+  }
+
+  .summary-value {
+    margin: 0.25rem 0 0;
+    font-size: 1.1rem;
+    color: #111827;
+    font-weight: 700;
+  }
+
+  .search-panel {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-form {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .filter-section {
+    background: #fff;
+    padding: 1rem;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+    border: 1px solid #e5e7eb;
+  }
+
+  .filter-form {
+    display: flex;
+    gap: 1rem;
+    align-items: end;
+    flex-wrap: wrap;
+  }
+
+  .filter-col {
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .filter-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #374151;
+  }
+
+  .filter-input {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+
+  .tab-row {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .tab-link {
+    display: inline-block;
+    padding: 0.42rem 0.8rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #374151;
+    background: #f9fafb;
+    text-decoration: none;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  .tab-link:hover {
+    background: #f3f4f6;
+  }
+
+  .tab-link.active {
+    background: #fff;
+    border-color: #9ca3af;
+    color: #111827;
+  }
+
+  .screening-row-normal {
+    background: #fff;
+  }
+
+  .screening-row-issue {
+    background: #fffdf5;
+  }
+
+  .screening-row-completed {
+    background: #fafafa;
+    color: #6b7280;
+  }
+
+  .status-pill {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 3px;
+    border: 1px solid #d1d5db;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: #f9fafb;
+    color: #374151;
+  }
+
+  .duration-note {
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+
+  .remark-cell {
+    color: #4b5563;
+    font-size: 0.86rem;
+  }
+
+  .completed-actions {
+    color: #9ca3af;
+    font-size: 0.82rem;
+  }
+
+  .maintenance-alert-section {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .maintenance-alert-title {
+    color: #b91c1c;
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin: 0 0 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .maintenance-alert-title::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: #ef4444;
+    border-radius: 50%;
+  }
+
+  .maintenance-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .maintenance-list li {
+    padding: 0.4rem 0;
+    font-size: 0.875rem;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .maintenance-action-link {
+    font-size: 0.8rem;
+    color: #2563eb;
+    text-decoration: none;
+    margin-left: 0.5rem;
+  }
+
+  .maintenance-action-link:hover {
+    text-decoration: underline;
+  }
+</style>
+
 <div class="page-header">
-  <h1>Manage Screenings</h1>
+  <div>
+    <h1>Manage Screenings</h1>
+    <p class="page-subtitle">Showing: <%= showingLabel %></p>
+  </div>
   <div class="header-actions">
     <a href="/screenings/create" class="btn">+ Schedule Screening</a>
   </div>
 </div>
 
-<div class="filter-section" style="background: white; padding: 1rem; border-radius: 6px; margin-bottom: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-  <form method="GET" action="/screenings" style="display: flex; gap: 1rem; align-items: end; flex-wrap: wrap;">
-    <div style="flex: 1; min-width: 200px;">
-      <label for="hallId" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Filter by Hall</label>
-      <select id="hallId" name="hallId" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px;">
-        <option value="">All Halls</option>
-        <% halls.forEach(hall => { %>
-          <option value="<%= hall._id %>" <%= filters.hallId === String(hall._id) ? 'selected' : '' %>><%= hall.name %></option>
-        <% }) %>
-      </select>
-    </div>
-    <div style="flex: 1; min-width: 200px;">
-      <label for="date" style="display: block; margin-bottom: 0.5rem; font-weight: 500; font-size: 0.9rem;">Filter by Date</label>
-      <input type="date" id="date" name="date" value="<%= filters.date %>" style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px;">
-    </div>
-    <div>
-      <button type="submit" class="btn" style="margin: 0;">Apply Filters</button>
-      <a href="/screenings" class="btn btn-secondary" style="margin: 0;">Clear</a>
-    </div>
+<% if (maintenanceScreenings && maintenanceScreenings.length > 0) { %>
+<div class="maintenance-alert-section">
+  <h3 class="maintenance-alert-title">Screenings Scheduled in Halls Under Maintenance</h3>
+  <ul class="maintenance-list">
+    <% maintenanceScreenings.forEach(s => { %>
+      <li>
+        <strong><%= s.movie.title %></strong> in <strong><%= s.hall.name %></strong>
+        &mdash; <%= new Date(s.startAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) %>
+        
+        <a href="/screenings/<%= s._id %>/edit" class="maintenance-action-link">Edit</a>
+        <a href="/halls/<%= s.hall._id %>/edit" class="maintenance-action-link">Reactivate Hall</a>
+      </li>
+    <% }) %>
+  </ul>
+</div>
+<% } %>
+
+<div class="summary-grid">
+  <div class="summary-card">
+    <p class="summary-label">Today's Total</p>
+    <p class="summary-value"><%= todayOverview.total %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Ongoing</p>
+    <p class="summary-value"><%= todayOverview.ongoing %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Starting In 1 Hour</p>
+    <p class="summary-value"><%= todayOverview.startingSoon %></p>
+  </div>
+</div>
+
+<div class="search-panel">
+  <form method="GET" action="/screenings" class="search-form">
+    <input type="hidden" name="tab" value="<%= filters.tab %>" />
+    <% if (filters.hallId) { %>
+      <input type="hidden" name="hallId" value="<%= filters.hallId %>" />
+    <% } %>
+    <% if (filters.date) { %>
+      <input type="hidden" name="date" value="<%= filters.date %>" />
+    <% } %>
+    <input type="search" name="q" value="<%= filters.q || '' %>" class="search-input" placeholder="Search screenings by movie or hall..." />
+    <button type="submit" class="btn" style="margin: 0;">Search</button>
+    <a href="/screenings?tab=<%= filters.tab %><%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %>" class="btn btn-secondary" style="margin: 0;">Clear</a>
   </form>
+</div>
+
+<div class="filter-section">
+  <form method="GET" action="/screenings" class="filter-form">
+    <input type="hidden" name="tab" value="<%= filters.tab %>" />
+    <% if (filters.hallId) { %>
+      <input type="hidden" name="hallId" value="<%= filters.hallId %>" />
+    <% } %>
+    <% if (filters.q) { %>
+      <input type="hidden" name="q" value="<%= filters.q %>" />
+    <% } %>
+    <div class="filter-col">
+      <label for="date-filter" class="filter-label">Filter by Date</label>
+      <input type="date" id="date-filter" name="date" value="<%= filters.date || '' %>" class="filter-input" onchange="this.form.submit()" />
+    </div>
+    <% if (filters.date) { %>
+      <a href="/screenings?tab=<%= filters.tab %><%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="btn btn-secondary" style="align-self: flex-end;">Clear Date</a>
+    <% } %>
+  </form>
+</div>
+
+<div class="tab-row">
+  <a href="/screenings?tab=today<%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'today' ? 'active' : '' %>">Today</a>
+  <a href="/screenings?tab=upcoming<%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'upcoming' ? 'active' : '' %>">Upcoming</a>
+  <a href="/screenings?tab=past<%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'past' ? 'active' : '' %>">Past</a>
+  <a href="/screenings?tab=all<%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="tab-link <%= filters.tab === 'all' ? 'active' : '' %>">All</a>
 </div>
 
 <% if (screenings.length === 0) { %>
 <div class="empty-state">
-  <p>No screenings found. Schedule your first screening to get started.</p>
+  <p>No screenings found for this view.</p>
 </div>
 <% } else { %>
 <div class="table-scroll">
 <table class="admin-table">
   <thead>
     <tr>
+      <th>Status</th>
       <th>Movie</th>
       <th>Hall</th>
       <th>Start Time</th>
@@ -64,8 +341,22 @@
   <tbody>
     <% screenings.forEach(screening => { %>
       <% 
+        const startAtDate = new Date(screening.startAt);
+        const endAtDate = new Date(screening.endAt);
+        const nowDate = new Date(now);
+        let status = 'Upcoming';
+        if (endAtDate < nowDate) {
+          status = 'Completed';
+        } else if (startAtDate <= nowDate && endAtDate >= nowDate) {
+          status = 'Ongoing';
+        }
+
+        const isCompleted = status === 'Completed';
         const movieArchived = screening.movie.status === 'Archived';
         const hallMaintenance = screening.hall.underMaintenance;
+        const scheduledDurationMins = Math.round((endAtDate - startAtDate) / 60000);
+        const currentMovieDurationMins = Number(screening.movie.durationMins);
+        const hasDurationDrift = Number.isFinite(currentMovieDurationMins) && currentMovieDurationMins !== scheduledDurationMins;
         let remark = '-';
         if (movieArchived && hallMaintenance) {
           remark = 'Action needed: Movie archived; Hall under maintenance';
@@ -74,26 +365,38 @@
         } else if (hallMaintenance) {
           remark = 'Action needed: Hall under maintenance';
         }
-        const rowClass = (movieArchived || hallMaintenance) ? 'screening-row-issue' : 'screening-row-ok';
+        const hasOperationalIssue = movieArchived || hallMaintenance;
+        const rowClass = isCompleted
+          ? 'screening-row-completed'
+          : (hasOperationalIssue ? 'screening-row-issue' : 'screening-row-normal');
       %>
     <tr class="<%= rowClass %>">
+      <td><span class="status-pill"><%= status %></span></td>
       <td>
-     
         <strong><%= screening.movie.title %></strong>
       </td>
       <td><%= screening.hall.name %></td>
-      <td><%= new Date(screening.startAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) %></td>
-      <td><%= new Date(screening.endAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) %></td>
-      <td><%= screening.movie.durationMins %> mins</td>
-      <td style="color: <%= (movieArchived || hallMaintenance) ? '#d97706' : '#6b7280' %>; font-size: 0.9rem;">
+      <td><%= new Date(screening.startAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+      <td><%= new Date(screening.endAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) %></td>
+      <td>
+        <%= scheduledDurationMins %> mins
+        <% if (hasDurationDrift) { %>
+          <div class="duration-note">Runtime updated after scheduling</div>
+        <% } %>
+      </td>
+      <td class="remark-cell">
         <%= remark %>
       </td>
       <td class="action-buttons">
         <a href="/screenings/<%= screening._id %>/view" class="btn-icon btn-view" title="View">●</a>
-        <a href="/screenings/<%= screening._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
-        <form method="POST" action="/screenings/<%= screening._id %>/delete" class="inline-form">
-          <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this screening?')" title="Delete">×</button>
-        </form>
+        <% if (!isCompleted) { %>
+          <a href="/screenings/<%= screening._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
+          <form method="POST" action="/screenings/<%= screening._id %>/delete" class="inline-form">
+            <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this screening?')" title="Delete">×</button>
+          </form>
+        <% } else { %>
+          <span class="completed-actions">Locked</span>
+        <% } %>
       </td>
     </tr>
     <% }) %>

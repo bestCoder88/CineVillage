@@ -1,10 +1,14 @@
 const Movie = require("../models/Movie");
 const Screening = require("../models/Screening");
+const { validateMovieInput } = require("../utils/inputValidators");
 const {
   isValidObjectId,
   renderForm,
   renderErrorPage,
   isDuplicateKeyError,
+  escapeRegex,
+  asyncHandler,
+  requireEntity,
 } = require("../utils/controllerHelpers");
 
 function buildFormState({ movie = null, req, errors = [], formData = {} }) {
@@ -18,9 +22,84 @@ function buildFormState({ movie = null, req, errors = [], formData = {} }) {
 
 exports.listMovies = async (req, res) => {
   try {
-    const movies = await Movie.find().sort({ createdAt: -1 });
+    const { tab, q } = req.query;
+    const selectedTab = [
+      "now-showing",
+      "coming-soon",
+      "archived",
+      "all",
+    ].includes(tab)
+      ? tab
+      : "now-showing";
+    const searchTerm = typeof q === "string" ? q.trim() : "";
 
-    res.render("movies/list", { movies, username: req.session.username });
+    const query = {};
+
+    if (selectedTab === "now-showing") {
+      query.status = "Now Showing";
+    } else if (selectedTab === "coming-soon") {
+      query.status = "Coming Soon";
+    } else if (selectedTab === "archived") {
+      query.status = "Archived";
+    }
+
+    if (searchTerm) {
+      query.title = { $regex: escapeRegex(searchTerm), $options: "i" };
+    }
+
+    const movies = await Movie.find(query).sort({ updatedAt: -1 });
+
+    const now = new Date();
+    const movieIds = movies.map((movie) => movie._id);
+    const activeScreeningsByMovieId = {};
+
+    if (movieIds.length > 0) {
+      const activeScreeningCounts = await Screening.aggregate([
+        {
+          $match: {
+            movie: { $in: movieIds },
+            endAt: { $gte: now },
+          },
+        },
+        {
+          $group: {
+            _id: "$movie",
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+
+      activeScreeningCounts.forEach((entry) => {
+        activeScreeningsByMovieId[String(entry._id)] = entry.count;
+      });
+    }
+
+    const moviesWithMetadata = movies.map((movie) => ({
+      ...(movie.toObject ? movie.toObject() : movie),
+      activeScreeningsCount: activeScreeningsByMovieId[String(movie._id)] || 0,
+    }));
+
+    const [nowShowingCount, comingSoonCount, archivedCount] = await Promise.all(
+      [
+        Movie.countDocuments({ status: "Now Showing" }),
+        Movie.countDocuments({ status: "Coming Soon" }),
+        Movie.countDocuments({ status: "Archived" }),
+      ],
+    );
+
+    res.render("movies/list", {
+      movies: moviesWithMetadata,
+      filters: {
+        tab: selectedTab,
+        q: searchTerm,
+      },
+      summary: {
+        nowShowing: nowShowingCount,
+        comingSoon: comingSoonCount,
+        archived: archivedCount,
+      },
+      username: req.session.username,
+    });
   } catch (error) {
     console.error("Error fetching movies:", error);
     return renderErrorPage(res, {
@@ -31,39 +110,14 @@ exports.listMovies = async (req, res) => {
   }
 };
 
-exports.viewMovie = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Movie not found",
-    });
-  }
+exports.viewMovie = asyncHandler(async (req, res) => {
+  const movie = await requireEntity(Movie, req.params.id, "Movie");
 
-  try {
-    const movie = await Movie.findById(req.params.id);
-
-    if (!movie) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Movie not found",
-      });
-    }
-
-    return res.render("movies/view", {
-      movie,
-      username: req.session.username,
-    });
-  } catch (error) {
-    console.error("Error fetching movie:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch movie",
-    });
-  }
-};
+  return res.render("movies/view", {
+    movie,
+    username: req.session.username,
+  });
+});
 
 exports.createForm = async (req, res) => {
   return renderForm(
@@ -78,49 +132,7 @@ exports.createForm = async (req, res) => {
 };
 
 exports.createMovie = async (req, res) => {
-  const {
-    title,
-    durationMins,
-    genre,
-    description,
-    posterImage,
-    status,
-    rating,
-  } = req.body;
-  const normalizedTitle = typeof title === "string" ? title.trim() : "";
-  const normalizedDescription =
-    typeof description === "string" ? description.trim() : "";
-  const normalizedPosterImage =
-    typeof posterImage === "string" ? posterImage.trim() : "";
-  const errors = [];
-
-  if (!normalizedTitle) {
-    errors.push("Movie title is required.");
-  }
-
-  if (
-    !durationMins ||
-    isNaN(Number(durationMins)) ||
-    Number(durationMins) < 1
-  ) {
-    errors.push("Valid duration in minutes is required.");
-  }
-
-  if (!genre) {
-    errors.push("Genre is required.");
-  }
-
-  if (!normalizedDescription) {
-    errors.push("Description is required.");
-  }
-
-  if (!status) {
-    errors.push("Status is required.");
-  }
-
-  if (!rating) {
-    errors.push("Rating is required.");
-  }
+  const { errors, data, formData } = validateMovieInput(req.body);
 
   if (errors.length > 0) {
     return renderForm(
@@ -130,15 +142,7 @@ exports.createMovie = async (req, res) => {
         movie: null,
         req,
         errors,
-        formData: {
-          title: normalizedTitle,
-          durationMins,
-          genre,
-          description: normalizedDescription,
-          posterImage: normalizedPosterImage,
-          status,
-          rating,
-        },
+        formData,
       }),
       400,
     );
@@ -146,13 +150,13 @@ exports.createMovie = async (req, res) => {
 
   try {
     await Movie.create({
-      title: normalizedTitle,
-      durationMins: Number(durationMins),
-      genre,
-      description: normalizedDescription,
-      posterImage: normalizedPosterImage || undefined,
-      status,
-      rating,
+      title: data.title,
+      durationMins: data.durationMins,
+      genre: data.genre,
+      description: data.description,
+      posterImage: data.posterImage || undefined,
+      status: data.status,
+      rating: data.rating,
     });
 
     return res.redirect("/movies");
@@ -167,15 +171,7 @@ exports.createMovie = async (req, res) => {
           movie: null,
           req,
           errors: ["A movie with this title already exists."],
-          formData: {
-            title: normalizedTitle,
-            durationMins,
-            genre,
-            description: normalizedDescription,
-            posterImage: normalizedPosterImage,
-            status,
-            rating,
-          },
+          formData,
         }),
         400,
       );
@@ -189,52 +185,27 @@ exports.createMovie = async (req, res) => {
   }
 };
 
-exports.editForm = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Movie not found",
-    });
-  }
+exports.editForm = asyncHandler(async (req, res) => {
+  const movie = await requireEntity(Movie, req.params.id, "Movie");
 
-  try {
-    const movie = await Movie.findById(req.params.id);
-
-    if (!movie) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Movie not found",
-      });
-    }
-
-    return renderForm(
-      res,
-      "movies/form",
-      buildFormState({
-        movie,
-        req,
-        formData: {
-          title: movie.title,
-          durationMins: movie.durationMins,
-          genre: movie.genre,
-          description: movie.description,
-          posterImage: movie.posterImage || "",
-          status: movie.status,
-          rating: movie.rating,
-        },
-      }),
-    );
-  } catch (error) {
-    console.error("Error fetching movie:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch movie",
-    });
-  }
-};
+  return renderForm(
+    res,
+    "movies/form",
+    buildFormState({
+      movie,
+      req,
+      formData: {
+        title: movie.title,
+        durationMins: movie.durationMins,
+        genre: movie.genre,
+        description: movie.description,
+        posterImage: movie.posterImage || "",
+        status: movie.status,
+        rating: movie.rating,
+      },
+    }),
+  );
+});
 
 exports.updateMovie = async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
@@ -255,49 +226,7 @@ exports.updateMovie = async (req, res) => {
     });
   }
 
-  const {
-    title,
-    durationMins,
-    genre,
-    description,
-    posterImage,
-    status,
-    rating,
-  } = req.body;
-  const normalizedTitle = typeof title === "string" ? title.trim() : "";
-  const normalizedDescription =
-    typeof description === "string" ? description.trim() : "";
-  const normalizedPosterImage =
-    typeof posterImage === "string" ? posterImage.trim() : "";
-  const errors = [];
-
-  if (!normalizedTitle) {
-    errors.push("Movie title is required.");
-  }
-
-  if (
-    !durationMins ||
-    isNaN(Number(durationMins)) ||
-    Number(durationMins) < 1
-  ) {
-    errors.push("Valid duration in minutes is required.");
-  }
-
-  if (!genre) {
-    errors.push("Genre is required.");
-  }
-
-  if (!normalizedDescription) {
-    errors.push("Description is required.");
-  }
-
-  if (!status) {
-    errors.push("Status is required.");
-  }
-
-  if (!rating) {
-    errors.push("Rating is required.");
-  }
+  const { errors, data, formData } = validateMovieInput(req.body);
 
   const movieStub = { _id: req.params.id };
 
@@ -309,22 +238,14 @@ exports.updateMovie = async (req, res) => {
         movie: movieStub,
         req,
         errors,
-        formData: {
-          title: normalizedTitle,
-          durationMins,
-          genre,
-          description: normalizedDescription,
-          posterImage: normalizedPosterImage,
-          status,
-          rating,
-        },
+        formData,
       }),
       400,
     );
   }
 
   // Check if archiving a movie with future screenings
-  if (status === "Archived" && movie.status !== "Archived") {
+  if (data.status === "Archived" && movie.status !== "Archived") {
     const futureScreening = await Screening.exists({
       movie: req.params.id,
       startAt: { $gte: new Date() },
@@ -342,15 +263,7 @@ exports.updateMovie = async (req, res) => {
           movie: movieStub,
           req,
           errors,
-          formData: {
-            title: normalizedTitle,
-            durationMins,
-            genre,
-            description: normalizedDescription,
-            posterImage: normalizedPosterImage,
-            status,
-            rating,
-          },
+          formData,
         }),
         400,
       );
@@ -359,13 +272,13 @@ exports.updateMovie = async (req, res) => {
 
   try {
     await Movie.findByIdAndUpdate(req.params.id, {
-      title: normalizedTitle,
-      durationMins: Number(durationMins),
-      genre,
-      description: normalizedDescription,
-      posterImage: normalizedPosterImage || undefined,
-      status,
-      rating,
+      title: data.title,
+      durationMins: data.durationMins,
+      genre: data.genre,
+      description: data.description,
+      posterImage: data.posterImage || undefined,
+      status: data.status,
+      rating: data.rating,
     });
 
     return res.redirect("/movies");
@@ -380,15 +293,7 @@ exports.updateMovie = async (req, res) => {
           movie: movieStub,
           req,
           errors: ["A movie with this title already exists."],
-          formData: {
-            title: normalizedTitle,
-            durationMins,
-            genre,
-            description: normalizedDescription,
-            posterImage: normalizedPosterImage,
-            status,
-            rating,
-          },
+          formData,
         }),
         400,
       );

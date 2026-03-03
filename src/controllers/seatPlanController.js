@@ -6,6 +6,9 @@ const {
   renderForm,
   renderErrorPage,
   isDuplicateKeyError,
+  escapeRegex,
+  asyncHandler,
+  requireEntity,
 } = require("../utils/controllerHelpers");
 
 function buildFormState({
@@ -20,15 +23,97 @@ function buildFormState({
     username: req.session.username,
     errors,
     planName,
+    previewRows: seatRows,
     serializedSeatRows: JSON.stringify(seatRows).replace(/</g, "\\u003c"),
   };
 }
 
 exports.listSeatPlans = async (req, res) => {
   try {
-    const seatPlans = await SeatPlan.find().sort({ createdAt: -1 });
+    const { q, usage } = req.query;
+    const searchTerm = typeof q === "string" ? q.trim() : "";
+    const selectedUsage = ["in-use", "unused", "all"].includes(usage)
+      ? usage
+      : "all";
+
+    // Fetch all seat plan names for the dropdown
+    const allSeatPlans = await SeatPlan.find()
+      .select("name")
+      .sort({ name: 1 })
+      .lean();
+    const allSeatPlanNames = allSeatPlans.map((p) => p.name);
+
+    const query = {};
+    if (searchTerm) {
+      query.name = { $regex: escapeRegex(searchTerm), $options: "i" };
+    }
+
+    const seatPlans = await SeatPlan.find(query).sort({ name: 1 });
+
+    const seatPlanIds = seatPlans.map((plan) => plan._id);
+    const usageByPlanId = {};
+
+    if (seatPlanIds.length > 0) {
+      const hallsUsage = await Hall.aggregate([
+        {
+          $match: {
+            seatPlan: { $in: seatPlanIds },
+          },
+        },
+        {
+          $group: {
+            _id: "$seatPlan",
+            hallNames: { $push: "$name" },
+            count: { $sum: 1 },
+          },
+        },
+      ]);
+
+      hallsUsage.forEach((entry) => {
+        usageByPlanId[String(entry._id)] = {
+          count: entry.count,
+          hallNames: entry.hallNames,
+        };
+      });
+    }
+
+    const plansWithMetadata = seatPlans.map((plan) => {
+      const usage = usageByPlanId[String(plan._id)] || {
+        count: 0,
+        hallNames: [],
+      };
+      return {
+        ...(plan.toObject ? plan.toObject() : plan),
+        usedBy: usage.hallNames,
+        usageCount: usage.count,
+        isInUse: usage.count > 0,
+      };
+    });
+
+    const inUsePlans = plansWithMetadata.filter((p) => p.isInUse).length;
+    const unusedPlans = plansWithMetadata.filter((p) => !p.isInUse).length;
+    const totalSeatsAcross = seatPlans.reduce(
+      (sum, plan) => sum + plan.totalSeats,
+      0,
+    );
+
+    // Filter by usage tab
+    let filteredPlans = plansWithMetadata;
+    if (selectedUsage === "in-use") {
+      filteredPlans = plansWithMetadata.filter((p) => p.isInUse);
+    } else if (selectedUsage === "unused") {
+      filteredPlans = plansWithMetadata.filter((p) => !p.isInUse);
+    }
+
     res.render("seat-plans/list", {
-      seatPlans,
+      seatPlans: filteredPlans,
+      allSeatPlanNames,
+      filters: { q: searchTerm, usage: selectedUsage },
+      summary: {
+        inUse: inUsePlans,
+        unused: unusedPlans,
+        totalSeats: totalSeatsAcross,
+      },
       username: req.session.username,
     });
   } catch (error) {
@@ -53,6 +138,25 @@ exports.createForm = (req, res) => {
     }),
   );
 };
+
+exports.viewSeatPlan = asyncHandler(async (req, res) => {
+  const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
+
+  const assignedHalls = await Hall.find({ seatPlan: plan._id })
+    .select("name underMaintenance")
+    .sort({ name: 1 });
+
+  const accessibleSeats = plan.seatRows.reduce((sum, row) => {
+    return sum + row.seats.filter((seat) => seat.type === "wheelchair").length;
+  }, 0);
+
+  return res.render("seat-plans/view", {
+    plan,
+    assignedHalls,
+    accessibleSeats,
+    username: req.session.username,
+  });
+});
 
 exports.createSeatPlan = async (req, res) => {
   const { name, seatRows: rawSeatRows } = req.body;
@@ -123,45 +227,20 @@ exports.createSeatPlan = async (req, res) => {
   }
 };
 
-exports.editForm = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Seat plan not found",
-    });
-  }
+exports.editForm = asyncHandler(async (req, res) => {
+  const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
 
-  try {
-    const plan = await SeatPlan.findById(req.params.id);
-
-    if (!plan) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Seat plan not found",
-      });
-    }
-
-    return renderForm(
-      res,
-      "seat-plans/form",
-      buildFormState({
-        plan,
-        req,
-        planName: plan.name,
-        seatRows: plan.seatRows,
-      }),
-    );
-  } catch (error) {
-    console.error("Error fetching seat plan:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch seat plan",
-    });
-  }
-};
+  return renderForm(
+    res,
+    "seat-plans/form",
+    buildFormState({
+      plan,
+      req,
+      planName: plan.name,
+      seatRows: plan.seatRows,
+    }),
+  );
+});
 
 exports.updateSeatPlan = async (req, res) => {
   if (!isValidObjectId(req.params.id)) {
