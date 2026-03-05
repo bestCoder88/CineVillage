@@ -1,10 +1,18 @@
 const Movie = require("../models/Movie");
 const Screening = require("../models/Screening");
+const {
+  MOVIE_STATUS,
+  AUDIT_ACTIONS,
+  ENTITY_TYPES,
+} = require("../config/constants");
+const { appendAuditLog } = require("../services/auditLogService");
+const {
+  validateMovieLifecycleTransition,
+  deleteMovieWithRules,
+} = require("../services/movieService");
 const { validateMovieInput } = require("../utils/inputValidators");
 const {
-  isValidObjectId,
   renderForm,
-  renderErrorPage,
   isDuplicateKeyError,
   escapeRegex,
   asyncHandler,
@@ -20,95 +28,69 @@ function buildFormState({ movie = null, req, errors = [], formData = {} }) {
   };
 }
 
-exports.listMovies = async (req, res) => {
-  try {
-    const { tab, q } = req.query;
-    const selectedTab = [
-      "now-showing",
-      "coming-soon",
-      "archived",
-      "all",
-    ].includes(tab)
-      ? tab
-      : "now-showing";
-    const searchTerm = typeof q === "string" ? q.trim() : "";
+exports.listMovies = asyncHandler(async (req, res) => {
+  const { tab, q, deleteError } = req.query;
+  const selectedTab = [
+    "now-showing",
+    "coming-soon",
+    "archived",
+    "all",
+  ].includes(tab)
+    ? tab
+    : "now-showing";
+  const searchTerm = typeof q === "string" ? q.trim() : "";
+  const deleteMessage =
+    deleteError === "in-use"
+      ? "This movie has scheduled screenings and cannot be deleted."
+      : "";
 
-    const query = {};
+  const query = {};
+  if (selectedTab === "now-showing") query.status = "Now Showing";
+  if (selectedTab === "coming-soon") query.status = "Coming Soon";
+  if (selectedTab === "archived") query.status = "Archived";
+  if (searchTerm) {
+    query.title = { $regex: escapeRegex(searchTerm), $options: "i" };
+  }
 
-    if (selectedTab === "now-showing") {
-      query.status = "Now Showing";
-    } else if (selectedTab === "coming-soon") {
-      query.status = "Coming Soon";
-    } else if (selectedTab === "archived") {
-      query.status = "Archived";
-    }
+  const movies = await Movie.find(query).sort({ updatedAt: -1 });
+  const now = new Date();
+  const movieIds = movies.map((movie) => movie._id);
+  const activeScreeningsByMovieId = {};
 
-    if (searchTerm) {
-      query.title = { $regex: escapeRegex(searchTerm), $options: "i" };
-    }
+  if (movieIds.length > 0) {
+    const activeScreeningCounts = await Screening.aggregate([
+      { $match: { movie: { $in: movieIds }, endAt: { $gte: now } } },
+      { $group: { _id: "$movie", count: { $sum: 1 } } },
+    ]);
 
-    const movies = await Movie.find(query).sort({ updatedAt: -1 });
-
-    const now = new Date();
-    const movieIds = movies.map((movie) => movie._id);
-    const activeScreeningsByMovieId = {};
-
-    if (movieIds.length > 0) {
-      const activeScreeningCounts = await Screening.aggregate([
-        {
-          $match: {
-            movie: { $in: movieIds },
-            endAt: { $gte: now },
-          },
-        },
-        {
-          $group: {
-            _id: "$movie",
-            count: { $sum: 1 },
-          },
-        },
-      ]);
-
-      activeScreeningCounts.forEach((entry) => {
-        activeScreeningsByMovieId[String(entry._id)] = entry.count;
-      });
-    }
-
-    const moviesWithMetadata = movies.map((movie) => ({
-      ...(movie.toObject ? movie.toObject() : movie),
-      activeScreeningsCount: activeScreeningsByMovieId[String(movie._id)] || 0,
-    }));
-
-    const [nowShowingCount, comingSoonCount, archivedCount] = await Promise.all(
-      [
-        Movie.countDocuments({ status: "Now Showing" }),
-        Movie.countDocuments({ status: "Coming Soon" }),
-        Movie.countDocuments({ status: "Archived" }),
-      ],
-    );
-
-    res.render("movies/list", {
-      movies: moviesWithMetadata,
-      filters: {
-        tab: selectedTab,
-        q: searchTerm,
-      },
-      summary: {
-        nowShowing: nowShowingCount,
-        comingSoon: comingSoonCount,
-        archived: archivedCount,
-      },
-      username: req.session.username,
-    });
-  } catch (error) {
-    console.error("Error fetching movies:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch movies",
+    activeScreeningCounts.forEach((entry) => {
+      activeScreeningsByMovieId[String(entry._id)] = entry.count;
     });
   }
-};
+
+  const moviesWithMetadata = movies.map((movie) => ({
+    ...(movie.toObject ? movie.toObject() : movie),
+    activeScreeningsCount: activeScreeningsByMovieId[String(movie._id)] || 0,
+  }));
+
+  const [nowShowingCount, comingSoonCount, archivedCount] = await Promise.all([
+    Movie.countDocuments({ status: MOVIE_STATUS.NOW_SHOWING }),
+    Movie.countDocuments({ status: MOVIE_STATUS.COMING_SOON }),
+    Movie.countDocuments({ status: MOVIE_STATUS.ARCHIVED }),
+  ]);
+
+  return res.render("movies/list", {
+    movies: moviesWithMetadata,
+    deleteMessage,
+    filters: { tab: selectedTab, q: searchTerm },
+    summary: {
+      nowShowing: nowShowingCount,
+      comingSoon: comingSoonCount,
+      archived: archivedCount,
+    },
+    username: req.session.username,
+  });
+});
 
 exports.viewMovie = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
@@ -119,7 +101,7 @@ exports.viewMovie = asyncHandler(async (req, res) => {
   });
 });
 
-exports.createForm = async (req, res) => {
+exports.createForm = asyncHandler(async (req, res) => {
   return renderForm(
     res,
     "movies/form",
@@ -129,9 +111,9 @@ exports.createForm = async (req, res) => {
       formData: {},
     }),
   );
-};
+});
 
-exports.createMovie = async (req, res) => {
+exports.createMovie = asyncHandler(async (req, res) => {
   const { errors, data, formData } = validateMovieInput(req.body);
 
   if (errors.length > 0) {
@@ -148,8 +130,9 @@ exports.createMovie = async (req, res) => {
     );
   }
 
+  let createdMovie;
   try {
-    await Movie.create({
+    createdMovie = await Movie.create({
       title: data.title,
       durationMins: data.durationMins,
       genre: data.genre,
@@ -158,32 +141,34 @@ exports.createMovie = async (req, res) => {
       status: data.status,
       rating: data.rating,
     });
-
-    return res.redirect("/movies");
   } catch (error) {
-    console.error("Error creating movie:", error);
-
-    if (isDuplicateKeyError(error)) {
-      return renderForm(
-        res,
-        "movies/form",
-        buildFormState({
-          movie: null,
-          req,
-          errors: ["A movie with this title already exists."],
-          formData,
-        }),
-        400,
-      );
+    if (!isDuplicateKeyError(error)) {
+      throw error;
     }
 
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to create movie",
-    });
+    return renderForm(
+      res,
+      "movies/form",
+      buildFormState({
+        movie: null,
+        req,
+        errors: ["A movie with this title already exists."],
+        formData,
+      }),
+      400,
+    );
   }
-};
+
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.MOVIE,
+    action: AUDIT_ACTIONS.CREATE,
+    entityId: createdMovie._id,
+    summary: `Created movie "${createdMovie.title}"`,
+  });
+
+  return res.redirect("/movies");
+});
 
 exports.editForm = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
@@ -207,24 +192,8 @@ exports.editForm = asyncHandler(async (req, res) => {
   );
 });
 
-exports.updateMovie = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Movie not found",
-    });
-  }
-
-  const movie = await Movie.findById(req.params.id);
-
-  if (!movie) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Movie not found",
-    });
-  }
+exports.updateMovie = asyncHandler(async (req, res) => {
+  const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   const { errors, data, formData } = validateMovieInput(req.body);
 
@@ -244,30 +213,23 @@ exports.updateMovie = async (req, res) => {
     );
   }
 
-  // Check if archiving a movie with future screenings
-  if (data.status === "Archived" && movie.status !== "Archived") {
-    const futureScreening = await Screening.exists({
-      movie: req.params.id,
-      startAt: { $gte: new Date() },
-    });
-
-    if (futureScreening) {
-      errors.push(
-        "Cannot archive this movie. It has scheduled screenings in the future. Please remove all future screenings first.",
-      );
-
-      return renderForm(
-        res,
-        "movies/form",
-        buildFormState({
-          movie: movieStub,
-          req,
-          errors,
-          formData,
-        }),
-        400,
-      );
-    }
+  const lifecycleErrors = await validateMovieLifecycleTransition({
+    movieId: req.params.id,
+    currentStatus: movie.status,
+    nextStatus: data.status,
+  });
+  if (lifecycleErrors.length > 0) {
+    return renderForm(
+      res,
+      "movies/form",
+      buildFormState({
+        movie: movieStub,
+        req,
+        errors: [...errors, ...lifecycleErrors],
+        formData,
+      }),
+      400,
+    );
   }
 
   try {
@@ -280,71 +242,60 @@ exports.updateMovie = async (req, res) => {
       status: data.status,
       rating: data.rating,
     });
-
-    return res.redirect("/movies");
   } catch (error) {
-    console.error("Error updating movie:", error);
-
-    if (isDuplicateKeyError(error)) {
-      return renderForm(
-        res,
-        "movies/form",
-        buildFormState({
-          movie: movieStub,
-          req,
-          errors: ["A movie with this title already exists."],
-          formData,
-        }),
-        400,
-      );
+    if (!isDuplicateKeyError(error)) {
+      throw error;
     }
 
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to update movie",
-    });
-  }
-};
-
-exports.deleteMovie = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Movie not found",
-    });
+    return renderForm(
+      res,
+      "movies/form",
+      buildFormState({
+        movie: movieStub,
+        req,
+        errors: ["A movie with this title already exists."],
+        formData,
+      }),
+      400,
+    );
   }
 
-  try {
-    const inUse = await Screening.exists({ movie: req.params.id });
+  const action =
+    data.status === MOVIE_STATUS.ARCHIVED &&
+    movie.status !== MOVIE_STATUS.ARCHIVED
+      ? AUDIT_ACTIONS.ARCHIVE
+      : AUDIT_ACTIONS.UPDATE;
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.MOVIE,
+    action,
+    entityId: req.params.id,
+    summary:
+      action === AUDIT_ACTIONS.ARCHIVE
+        ? `Archived movie "${data.title}"`
+        : `Updated movie "${data.title}"`,
+  });
 
-    if (inUse) {
-      return renderErrorPage(res, {
-        statusCode: 400,
-        title: "Movie In Use",
-        message:
-          "This movie has scheduled screenings and cannot be deleted. Please remove all screenings for this movie first.",
-      });
-    }
+  return res.redirect("/movies");
+});
 
-    const movie = await Movie.findByIdAndDelete(req.params.id);
-
-    if (!movie) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Movie not found",
-      });
-    }
-
-    return res.redirect("/movies");
-  } catch (error) {
-    console.error("Error deleting movie:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to delete movie",
-    });
+exports.deleteMovie = asyncHandler(async (req, res) => {
+  const movie = await requireEntity(Movie, req.params.id, "Movie");
+  const deletionResult = await deleteMovieWithRules(movie._id);
+  if (!deletionResult.deleted && deletionResult.reason === "in-use") {
+    return res.redirect("/movies?deleteError=in-use");
   }
-};
+  if (!deletionResult.deleted) {
+    await requireEntity(Movie, req.params.id, "Movie");
+  }
+
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.MOVIE,
+    action: AUDIT_ACTIONS.DELETE,
+    entityId: movie._id,
+    summary: `Deleted movie "${movie.title}"`,
+  });
+
+  return res.redirect("/movies");
+});

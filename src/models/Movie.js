@@ -1,4 +1,9 @@
 const mongoose = require("mongoose");
+const {
+  MOVIE_STATUS,
+  MOVIE_GENRES,
+  MOVIE_RATINGS,
+} = require("../config/constants");
 
 const movieSchema = new mongoose.Schema(
   {
@@ -16,7 +21,7 @@ const movieSchema = new mongoose.Schema(
     genre: {
       type: String,
       required: true,
-      enum: ["Action", "Comedy", "Drama", "Horror", "Thriller"],
+      enum: Object.values(MOVIE_GENRES),
     },
     description: {
       type: String,
@@ -30,13 +35,13 @@ const movieSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      enum: ["Now Showing", "Coming Soon", "Archived"],
-      default: "Coming Soon",
+      enum: Object.values(MOVIE_STATUS),
+      default: MOVIE_STATUS.COMING_SOON,
     },
     rating: {
       type: String,
       required: true,
-      enum: ["G", "PG13", "NC16"],
+      enum: Object.values(MOVIE_RATINGS),
     },
   },
   {

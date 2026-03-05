@@ -23,7 +23,7 @@
 
   function getSeatIconClass(type) {
     return type === "wheelchair"
-      ? "fas fa-wheelchair seat-icon seat-wheelchair"
+      ? "fas fa-couch seat-icon seat-wheelchair"
       : "fas fa-couch seat-icon seat-standard";
   }
 

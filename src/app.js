@@ -1,11 +1,14 @@
 const express = require("express");
 const path = require("path");
 const session = require("express-session");
+const { TIME } = require("./config/constants");
 const authRoutes = require("./routes/auth");
 const hallRoutes = require("./routes/halls");
 const seatPlanRoutes = require("./routes/seatPlans");
 const movieRoutes = require("./routes/movies");
 const screeningRoutes = require("./routes/screenings");
+const operationsRoutes = require("./routes/operations");
+const settingsRoutes = require("./routes/settings");
 const dashboardController = require("./controllers/dashboardController");
 const requireAuth = require("./middlewares/requireAuth");
 
@@ -24,7 +27,7 @@ app.use(
     cookie: {
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      maxAge: TIME.ONE_DAY_MS,
     },
   }),
 );
@@ -46,6 +49,8 @@ app.use("/halls", requireAuth, hallRoutes);
 app.use("/seat-plans", requireAuth, seatPlanRoutes);
 app.use("/movies", requireAuth, movieRoutes);
 app.use("/screenings", requireAuth, screeningRoutes);
+app.use("/operations", requireAuth, operationsRoutes);
+app.use("/settings", requireAuth, settingsRoutes);
 
 // Protected route - Dashboard (Home)
 app.get("/", requireAuth, dashboardController.showDashboard);

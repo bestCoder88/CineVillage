@@ -1,10 +1,14 @@
 const SeatPlan = require("../models/SeatPlan");
 const Hall = require("../models/Hall");
+const {
+  AUDIT_ACTIONS,
+  ENTITY_TYPES,
+  SEAT_TYPES,
+} = require("../config/constants");
+const { appendAuditLog } = require("../services/auditLogService");
 const { validateAndNormalizeSeatRows } = require("../utils/seatRows");
 const {
-  isValidObjectId,
   renderForm,
-  renderErrorPage,
   isDuplicateKeyError,
   escapeRegex,
   asyncHandler,
@@ -28,103 +32,99 @@ function buildFormState({
   };
 }
 
-exports.listSeatPlans = async (req, res) => {
-  try {
-    const { q, usage } = req.query;
-    const searchTerm = typeof q === "string" ? q.trim() : "";
-    const selectedUsage = ["in-use", "unused", "all"].includes(usage)
-      ? usage
-      : "all";
+exports.listSeatPlans = asyncHandler(async (req, res) => {
+  const { q, usage, deleteError } = req.query;
+  const searchTerm = typeof q === "string" ? q.trim() : "";
+  const selectedUsage = ["in-use", "unused", "all"].includes(usage)
+    ? usage
+    : "all";
+  const deleteMessage =
+    deleteError === "in-use"
+      ? "This seat plan is currently assigned to one or more halls and cannot be deleted."
+      : "";
 
-    // Fetch all seat plan names for the dropdown
-    const allSeatPlans = await SeatPlan.find()
-      .select("name")
-      .sort({ name: 1 })
-      .lean();
-    const allSeatPlanNames = allSeatPlans.map((p) => p.name);
+  // Fetch all seat plan names for the dropdown
+  const allSeatPlans = await SeatPlan.find()
+    .select("name")
+    .sort({ name: 1 })
+    .lean();
+  const allSeatPlanNames = allSeatPlans.map((p) => p.name);
 
-    const query = {};
-    if (searchTerm) {
-      query.name = { $regex: escapeRegex(searchTerm), $options: "i" };
-    }
+  const query = {};
+  if (searchTerm) {
+    query.name = { $regex: escapeRegex(searchTerm), $options: "i" };
+  }
 
-    const seatPlans = await SeatPlan.find(query).sort({ name: 1 });
+  const seatPlans = await SeatPlan.find(query).sort({ name: 1 });
 
-    const seatPlanIds = seatPlans.map((plan) => plan._id);
-    const usageByPlanId = {};
+  const seatPlanIds = seatPlans.map((plan) => plan._id);
+  const usageByPlanId = {};
 
-    if (seatPlanIds.length > 0) {
-      const hallsUsage = await Hall.aggregate([
-        {
-          $match: {
-            seatPlan: { $in: seatPlanIds },
-          },
+  if (seatPlanIds.length > 0) {
+    const hallsUsage = await Hall.aggregate([
+      {
+        $match: {
+          seatPlan: { $in: seatPlanIds },
         },
-        {
-          $group: {
-            _id: "$seatPlan",
-            hallNames: { $push: "$name" },
-            count: { $sum: 1 },
-          },
-        },
-      ]);
-
-      hallsUsage.forEach((entry) => {
-        usageByPlanId[String(entry._id)] = {
-          count: entry.count,
-          hallNames: entry.hallNames,
-        };
-      });
-    }
-
-    const plansWithMetadata = seatPlans.map((plan) => {
-      const usage = usageByPlanId[String(plan._id)] || {
-        count: 0,
-        hallNames: [],
-      };
-      return {
-        ...(plan.toObject ? plan.toObject() : plan),
-        usedBy: usage.hallNames,
-        usageCount: usage.count,
-        isInUse: usage.count > 0,
-      };
-    });
-
-    const inUsePlans = plansWithMetadata.filter((p) => p.isInUse).length;
-    const unusedPlans = plansWithMetadata.filter((p) => !p.isInUse).length;
-    const totalSeatsAcross = seatPlans.reduce(
-      (sum, plan) => sum + plan.totalSeats,
-      0,
-    );
-
-    // Filter by usage tab
-    let filteredPlans = plansWithMetadata;
-    if (selectedUsage === "in-use") {
-      filteredPlans = plansWithMetadata.filter((p) => p.isInUse);
-    } else if (selectedUsage === "unused") {
-      filteredPlans = plansWithMetadata.filter((p) => !p.isInUse);
-    }
-
-    res.render("seat-plans/list", {
-      seatPlans: filteredPlans,
-      allSeatPlanNames,
-      filters: { q: searchTerm, usage: selectedUsage },
-      summary: {
-        inUse: inUsePlans,
-        unused: unusedPlans,
-        totalSeats: totalSeatsAcross,
       },
-      username: req.session.username,
-    });
-  } catch (error) {
-    console.error("Error fetching seat plans:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to fetch seat plans",
+      {
+        $group: {
+          _id: "$seatPlan",
+          hallNames: { $push: "$name" },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    hallsUsage.forEach((entry) => {
+      usageByPlanId[String(entry._id)] = {
+        count: entry.count,
+        hallNames: entry.hallNames,
+      };
     });
   }
-};
+
+  const plansWithMetadata = seatPlans.map((plan) => {
+    const usage = usageByPlanId[String(plan._id)] || {
+      count: 0,
+      hallNames: [],
+    };
+    return {
+      ...(plan.toObject ? plan.toObject() : plan),
+      usedBy: usage.hallNames,
+      usageCount: usage.count,
+      isInUse: usage.count > 0,
+    };
+  });
+
+  const inUsePlans = plansWithMetadata.filter((p) => p.isInUse).length;
+  const unusedPlans = plansWithMetadata.filter((p) => !p.isInUse).length;
+  const totalSeatsAcross = seatPlans.reduce(
+    (sum, plan) => sum + plan.totalSeats,
+    0,
+  );
+
+  // Filter by usage tab
+  let filteredPlans = plansWithMetadata;
+  if (selectedUsage === "in-use") {
+    filteredPlans = plansWithMetadata.filter((p) => p.isInUse);
+  } else if (selectedUsage === "unused") {
+    filteredPlans = plansWithMetadata.filter((p) => !p.isInUse);
+  }
+
+  return res.render("seat-plans/list", {
+    seatPlans: filteredPlans,
+    allSeatPlanNames,
+    filters: { q: searchTerm, usage: selectedUsage },
+    deleteMessage,
+    summary: {
+      inUse: inUsePlans,
+      unused: unusedPlans,
+      totalSeats: totalSeatsAcross,
+    },
+    username: req.session.username,
+  });
+});
 
 exports.createForm = (req, res) => {
   return renderForm(
@@ -147,7 +147,10 @@ exports.viewSeatPlan = asyncHandler(async (req, res) => {
     .sort({ name: 1 });
 
   const accessibleSeats = plan.seatRows.reduce((sum, row) => {
-    return sum + row.seats.filter((seat) => seat.type === "wheelchair").length;
+    return (
+      sum +
+      row.seats.filter((seat) => seat.type === SEAT_TYPES.WHEELCHAIR).length
+    );
   }, 0);
 
   return res.render("seat-plans/view", {
@@ -158,7 +161,7 @@ exports.viewSeatPlan = asyncHandler(async (req, res) => {
   });
 });
 
-exports.createSeatPlan = async (req, res) => {
+exports.createSeatPlan = asyncHandler(async (req, res) => {
   const { name, seatRows: rawSeatRows } = req.body;
   const normalizedName = typeof name === "string" ? name.trim() : "";
 
@@ -194,38 +197,41 @@ exports.createSeatPlan = async (req, res) => {
     );
   }
 
+  let createdPlan;
   try {
-    await SeatPlan.create({
+    createdPlan = await SeatPlan.create({
       name: normalizedName,
       seatRows: normalizedSeatRows,
     });
-
-    return res.redirect("/seat-plans");
   } catch (error) {
-    console.error("Error creating seat plan:", error);
-
-    if (isDuplicateKeyError(error)) {
-      return renderForm(
-        res,
-        "seat-plans/form",
-        buildFormState({
-          plan: null,
-          req,
-          errors: ["A seat plan with this name already exists."],
-          planName: normalizedName,
-          seatRows: normalizedSeatRows,
-        }),
-        400,
-      );
+    if (!isDuplicateKeyError(error)) {
+      throw error;
     }
 
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to create seat plan",
-    });
+    return renderForm(
+      res,
+      "seat-plans/form",
+      buildFormState({
+        plan: null,
+        req,
+        errors: ["A seat plan with this name already exists."],
+        planName: normalizedName,
+        seatRows: normalizedSeatRows,
+      }),
+      400,
+    );
   }
-};
+
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.SEAT_PLAN,
+    action: AUDIT_ACTIONS.CREATE,
+    entityId: createdPlan._id,
+    summary: `Created seat plan "${createdPlan.name}"`,
+  });
+
+  return res.redirect("/seat-plans");
+});
 
 exports.editForm = asyncHandler(async (req, res) => {
   const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
@@ -242,15 +248,8 @@ exports.editForm = asyncHandler(async (req, res) => {
   );
 });
 
-exports.updateSeatPlan = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Seat plan not found",
-    });
-  }
-
+exports.updateSeatPlan = asyncHandler(async (req, res) => {
+  await requireEntity(SeatPlan, req.params.id, "Seat plan");
   const { name, seatRows: rawSeatRows } = req.body;
   const normalizedName = typeof name === "string" ? name.trim() : "";
 
@@ -287,8 +286,9 @@ exports.updateSeatPlan = async (req, res) => {
     );
   }
 
+  let updatedPlan;
   try {
-    const updatedPlan = await SeatPlan.findByIdAndUpdate(
+    updatedPlan = await SeatPlan.findByIdAndUpdate(
       req.params.id,
       {
         name: normalizedName,
@@ -299,80 +299,53 @@ exports.updateSeatPlan = async (req, res) => {
         runValidators: true,
       },
     );
-
-    if (!updatedPlan) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Seat plan not found",
-      });
-    }
-
-    return res.redirect("/seat-plans");
   } catch (error) {
-    console.error("Error updating seat plan:", error);
-
-    if (isDuplicateKeyError(error)) {
-      return renderForm(
-        res,
-        "seat-plans/form",
-        buildFormState({
-          plan: planStub,
-          req,
-          errors: ["A seat plan with this name already exists."],
-          planName: normalizedName,
-          seatRows: normalizedSeatRows,
-        }),
-        400,
-      );
+    if (!isDuplicateKeyError(error)) {
+      throw error;
     }
 
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to update seat plan",
-    });
-  }
-};
-
-exports.deleteSeatPlan = async (req, res) => {
-  if (!isValidObjectId(req.params.id)) {
-    return renderErrorPage(res, {
-      statusCode: 404,
-      title: "Not Found",
-      message: "Seat plan not found",
-    });
+    return renderForm(
+      res,
+      "seat-plans/form",
+      buildFormState({
+        plan: planStub,
+        req,
+        errors: ["A seat plan with this name already exists."],
+        planName: normalizedName,
+        seatRows: normalizedSeatRows,
+      }),
+      400,
+    );
   }
 
-  try {
-    const inUse = await Hall.exists({ seatPlan: req.params.id });
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.SEAT_PLAN,
+    action: AUDIT_ACTIONS.UPDATE,
+    entityId: updatedPlan._id,
+    summary: `Updated seat plan "${updatedPlan.name}"`,
+  });
 
-    if (inUse) {
-      return renderErrorPage(res, {
-        statusCode: 400,
-        title: "Seat Plan In Use",
-        message:
-          "This seat plan is assigned to one or more halls and cannot be deleted.",
-      });
-    }
+  return res.redirect("/seat-plans");
+});
 
-    const deletedPlan = await SeatPlan.findByIdAndDelete(req.params.id);
+exports.deleteSeatPlan = asyncHandler(async (req, res) => {
+  const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
 
-    if (!deletedPlan) {
-      return renderErrorPage(res, {
-        statusCode: 404,
-        title: "Not Found",
-        message: "Seat plan not found",
-      });
-    }
-
-    return res.redirect("/seat-plans");
-  } catch (error) {
-    console.error("Error deleting seat plan:", error);
-    return renderErrorPage(res, {
-      statusCode: 500,
-      title: "Error",
-      message: "Failed to delete seat plan",
-    });
+  const inUse = await Hall.exists({ seatPlan: plan._id });
+  if (inUse) {
+    return res.redirect("/seat-plans?deleteError=in-use");
   }
-};
+
+  await SeatPlan.findByIdAndDelete(plan._id);
+
+  await appendAuditLog({
+    req,
+    entityType: ENTITY_TYPES.SEAT_PLAN,
+    action: AUDIT_ACTIONS.DELETE,
+    entityId: plan._id,
+    summary: `Deleted seat plan "${plan.name}"`,
+  });
+
+  return res.redirect("/seat-plans");
+});

@@ -27,7 +27,7 @@
       <span class="detail-label">Seat Plan</span>
       <p>
         <% if (hall.seatPlan) { %>
-          <a href="/seat-plans/<%= hall.seatPlan._id %>/view"><%= hall.seatPlan.name %></a>
+          <a href="/seat-plans/<%= hall.seatPlan._id %>"><%= hall.seatPlan.name %></a>
         <% } else { %>
           Unavailable
         <% } %>

@@ -5,137 +5,18 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/seat-editor.css"]
 }) %>
 
-<style>
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(160px, 1fr));
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .summary-card {
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-    background: #fff;
-    padding: 0.75rem 0.9rem;
-  }
-
-  .summary-label {
-    margin: 0;
-    font-size: 0.82rem;
-    color: #6b7280;
-    font-weight: 600;
-  }
-
-  .summary-value {
-    margin: 0.25rem 0 0;
-    font-size: 1.1rem;
-    color: #111827;
-    font-weight: 700;
-  }
-
-  .search-panel {
-    border: 1px solid #e5e7eb;
-    border-radius: 6px;
-    background: #fff;
-    padding: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .search-form {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .search-input {
-    flex: 1;
-    min-width: 220px;
-    padding: 0.55rem 0.7rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    background: #fff;
-  }
-
-  .tab-row {
-    display: flex;
-    gap: 0.4rem;
-    margin: 0 0 0.9rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid #e5e7eb;
-    flex-wrap: wrap;
-  }
-
-  .tab-link {
-    display: inline-block;
-    padding: 0.42rem 0.8rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
-    color: #374151;
-    background: #f9fafb;
-    text-decoration: none;
-    font-size: 0.88rem;
-    font-weight: 600;
-  }
-
-  .tab-link:hover {
-    background: #f3f4f6;
-  }
-
-  .tab-link.active {
-    background: #fff;
-    border-color: #9ca3af;
-    color: #111827;
-  }
-
-  .status-pill {
-    display: inline-block;
-    padding: 0.2rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-  }
-
-  .status-active {
-    color: #166534;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-  }
-
-  .status-unused {
-    color: #6b7280;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-  }
-
-  .usage-list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.88rem;
-    color: #374151;
-  }
-
-  .usage-list li {
-    margin-bottom: 0.1rem;
-  }
-
-  .cell-subtext {
-    display: block;
-    margin-top: 0.15rem;
-    color: #6b7280;
-    font-size: 0.78rem;
-  }
-</style>
-
 <div class="page-header">
   <h1>Seat Plans</h1>
   <div class="header-actions">
     <a href="/seat-plans/create" class="btn">+ Create Seat Plan</a>
   </div>
 </div>
+
+<% if (deleteMessage) { %>
+<div class="alert alert-error">
+  <p><%= deleteMessage %></p>
+</div>
+<% } %>
 
 <div class="summary-grid">
   <div class="summary-card">

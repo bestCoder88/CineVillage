@@ -1,6 +1,11 @@
 const Screening = require("../models/Screening");
 const Movie = require("../models/Movie");
 const Hall = require("../models/Hall");
+const { MOVIE_STATUS } = require("../config/constants");
+const {
+  getOperationConfig,
+  validateScreeningWithinOperatingHours,
+} = require("./operationsService");
 
 /**
  * Calculate the end time for a screening based on movie duration.
@@ -61,7 +66,7 @@ async function validateScreeningSchedule({
   }
 
   if (
-    movie.status === "Archived" &&
+    movie.status === MOVIE_STATUS.ARCHIVED &&
     String(movie._id) !== String(currentMovieId || "")
   ) {
     return {
@@ -72,6 +77,19 @@ async function validateScreeningSchedule({
   }
 
   const endDate = calculateEndTime(startDate, movie.durationMins);
+
+  const operationConfig = await getOperationConfig();
+  const operatingHoursValidation = validateScreeningWithinOperatingHours({
+    startDate,
+    endDate,
+    weeklyHours: operationConfig.weeklyHours,
+  });
+
+  if (!operatingHoursValidation.isValid) {
+    return {
+      errors: [operatingHoursValidation.message],
+    };
+  }
 
   const hall = await Hall.findById(hallId);
   if (!hall) {

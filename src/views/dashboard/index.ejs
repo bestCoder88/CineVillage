@@ -321,6 +321,10 @@
             <a href="/screenings?hallId=<%= alert.hallId %>" class="alert-action-link">View Affected Screenings</a>
             <a href="/halls/<%= alert.hallId %>/edit" class="alert-action-link">Reactivate Hall</a>
           </div>
+        <% } else if (alert.type === 'outside-operating-hours') { %>
+          <div class="alert-actions">
+            <a href="/screenings/<%= alert.screeningId %>/edit" class="alert-action-link">Edit Screening</a>
+          </div>
         <% } %>
       </li>
     <% }) %>

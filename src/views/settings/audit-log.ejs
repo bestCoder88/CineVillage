@@ -1,0 +1,105 @@
+<%- include("../partials/app-layout-start", {
+  title: "Settings - Audit Log - CineVillage",
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+}) %>
+
+<style>
+  .search-panel {
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .search-form {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+  }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Settings</h1>
+    <p class="form-help">Audit Log</p>
+  </div>
+</div>
+
+<div class="search-panel">
+  <form method="GET" action="/settings/audit-log" class="search-form">
+    <select name="entityType" class="search-input" style="min-width: 180px;">
+      <option value="">All Entities</option>
+      <% ["Movie", "Hall", "Screening", "SeatPlan", "Operations"].forEach((value) => { %>
+      <option value="<%= value %>" <%= filters.entityType === value ? "selected" : "" %>><%= value %></option>
+      <% }) %>
+    </select>
+
+    <select name="action" class="search-input" style="min-width: 160px;">
+      <option value="">All Actions</option>
+      <% ["Create", "Update", "Archive", "Delete", "Cancel"].forEach((value) => { %>
+      <option value="<%= value %>" <%= filters.action === value ? "selected" : "" %>><%= value %></option>
+      <% }) %>
+    </select>
+
+    <input
+      type="search"
+      name="username"
+      value="<%= filters.username || "" %>"
+      class="search-input"
+      style="min-width: 180px;"
+      placeholder="User"
+    />
+
+    <input type="date" name="from" value="<%= filters.from || "" %>" class="search-input" style="min-width: 150px;" />
+    <input type="date" name="to" value="<%= filters.to || "" %>" class="search-input" style="min-width: 150px;" />
+
+    <button type="submit" class="btn" style="margin: 0;">Filter</button>
+    <a href="/settings/audit-log" class="btn btn-secondary" style="margin: 0;">Clear</a>
+  </form>
+</div>
+
+<% if (!logs || logs.length === 0) { %>
+<div class="empty-state">
+  <p>No audit logs found.</p>
+</div>
+<% } else { %>
+<div class="table-scroll">
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>User</th>
+        <th>Entity</th>
+        <th>Action</th>
+        <th>Summary</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% logs.forEach((log) => { %>
+      <tr>
+        <td><%= new Date(log.timestamp).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) %></td>
+        <td><strong><%= log.username %></strong></td>
+        <td><%= log.entityType %></td>
+        <td><%= log.action %></td>
+        <td><%= log.summary %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+
+<%- include("../partials/app-layout-end") %>

@@ -13,7 +13,7 @@
       className: "seat-standard",
     },
     wheelchair: {
-      icon: "fa-wheelchair",
+      icon: "fa-couch",
       label: "Wheelchair",
       className: "seat-wheelchair",
     },
@@ -46,6 +46,23 @@
       seatRowsInput: editorRoot.querySelector("[data-seat-editor-input]"),
       addRowButton: editorRoot.querySelector("[data-seat-editor-add-row]"),
       initialRows: editorRoot.querySelector("[data-seat-editor-initial]"),
+      generateButton: editorRoot.querySelector("[data-seat-editor-generate]"),
+      summaryHeadline: editorRoot.querySelector(
+        "[data-seat-editor-summary-headline]",
+      ),
+      summaryTotal: editorRoot.querySelector(
+        "[data-seat-editor-summary-total]",
+      ),
+      summaryWheelchair: editorRoot.querySelector(
+        "[data-seat-editor-summary-wheelchair]",
+      ),
+      quickRowsInput: editorRoot.querySelector("[data-seat-editor-quick-rows]"),
+      quickSeatsInput: editorRoot.querySelector(
+        "[data-seat-editor-quick-seats]",
+      ),
+      quickWheelchairInput: editorRoot.querySelector(
+        "[data-seat-editor-quick-wheelchair]",
+      ),
     };
 
     if (
@@ -214,13 +231,72 @@
       .join("");
   }
 
+  function renderSummary(elements, state) {
+    const numRows = state.rows.length;
+    const totalSeats = state.rows.reduce(
+      (sum, row) => sum + row.seats.length,
+      0,
+    );
+    const wheelchairSeats = state.rows.reduce(
+      (sum, row) =>
+        sum + row.seats.filter((s) => s.type === "wheelchair").length,
+      0,
+    );
+    const seatsPerRow = numRows > 0 ? Math.round(totalSeats / numRows) : 0;
+
+    if (elements.summaryHeadline) {
+      elements.summaryHeadline.textContent = `${numRows} ${numRows === 1 ? "Row" : "Rows"} × ${seatsPerRow} ${seatsPerRow === 1 ? "Seat" : "Seats"}`;
+    }
+    if (elements.summaryTotal) {
+      elements.summaryTotal.textContent = totalSeats;
+    }
+    if (elements.summaryWheelchair) {
+      elements.summaryWheelchair.textContent = wheelchairSeats;
+    }
+  }
+
   function renderEditor(elements, state) {
     renderRows(elements, state);
     renderPreview(elements, state);
+    renderSummary(elements, state);
     syncHiddenInput(elements, state);
   }
 
+  function handleGenerate(elements, state) {
+    const numRows = Math.max(
+      1,
+      Math.min(26, parseInt(elements.quickRowsInput.value, 10) || 10),
+    );
+    const seatsPerRow = Math.max(
+      1,
+      Math.min(50, parseInt(elements.quickSeatsInput.value, 10) || 15),
+    );
+    const wheelchairPerRow = Math.max(
+      0,
+      Math.min(
+        seatsPerRow,
+        parseInt(elements.quickWheelchairInput.value, 10) || 0,
+      ),
+    );
+
+    state.rows = Array.from({ length: numRows }, (_, i) => ({
+      row: String.fromCharCode(65 + i),
+      seats: Array.from({ length: seatsPerRow }, (_, j) => ({
+        number: j + 1,
+        type: j >= seatsPerRow - wheelchairPerRow ? "wheelchair" : "standard",
+      })),
+    }));
+
+    renderEditor(elements, state);
+  }
+
   function bindEvents(elements, state) {
+    if (elements.generateButton) {
+      elements.generateButton.addEventListener("click", () => {
+        handleGenerate(elements, state);
+      });
+    }
+
     elements.addRowButton.addEventListener("click", () => {
       state.rows.push({
         row: getNextRowLabel(state.rows),

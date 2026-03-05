@@ -15,10 +15,10 @@ async function connectToDatabase() {
     await mongoose.connect(env.mongoUri, {
       dbName: env.mongoDbName,
     });
-    console.log(`✓ Connected to MongoDB: ${env.mongoDbName}`);
+    console.log(`Connected to MongoDB: ${env.mongoDbName}`);
     return mongoose.connection;
   } catch (error) {
-    console.error("✗ MongoDB connection error:", error);
+    console.error("MongoDB connection error:", error);
     throw error;
   }
 }

@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { SEAT_TYPES } = require("../config/constants");
 
 function calculateTotalSeats(seatRows = []) {
   return seatRows.reduce((sum, row) => sum + row.seats.length, 0);
@@ -12,8 +13,8 @@ const seatSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["standard", "wheelchair"],
-      default: "standard",
+      enum: Object.values(SEAT_TYPES),
+      default: SEAT_TYPES.STANDARD,
     },
   },
   { _id: false },
