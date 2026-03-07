@@ -1,5 +1,10 @@
 const Hall = require("../models/Hall");
 const Screening = require("../models/Screening");
+const {
+  AUDIT_ACTIONS,
+  ENTITY_TYPES,
+  SEAT_TYPES,
+} = require("../config/constants");
 const { appendAuditLog } = require("../services/auditLogService");
 const {
   loadSeatPlans,

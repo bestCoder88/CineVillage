@@ -14,3 +14,7 @@ yarn-error.log*
 
 # Optional: Coverage reports for testing
 coverage/
+
+# Uploaded files
+public/uploads/*
+!public/uploads/.gitkeep

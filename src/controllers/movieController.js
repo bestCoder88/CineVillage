@@ -130,6 +130,13 @@ exports.createMovie = asyncHandler(async (req, res) => {
     );
   }
 
+  // Handle poster image: prioritize uploaded file over URL
+  let posterImage = data.posterImage || undefined;
+  if (req.file) {
+    // Store relative path from public directory
+    posterImage = `/uploads/posters/${req.file.filename}`;
+  }
+
   let createdMovie;
   try {
     createdMovie = await Movie.create({
@@ -137,7 +144,7 @@ exports.createMovie = asyncHandler(async (req, res) => {
       durationMins: data.durationMins,
       genre: data.genre,
       description: data.description,
-      posterImage: data.posterImage || undefined,
+      posterImage: posterImage,
       status: data.status,
       rating: data.rating,
     });
@@ -232,13 +239,23 @@ exports.updateMovie = asyncHandler(async (req, res) => {
     );
   }
 
+  // Handle poster image: prioritize uploaded file over URL
+  let posterImage = data.posterImage || undefined;
+  if (req.file) {
+    // Store relative path from public directory
+    posterImage = `/uploads/posters/${req.file.filename}`;
+  } else if (!data.posterImage && movie.posterImage) {
+    // Keep existing poster if no new file or URL provided
+    posterImage = movie.posterImage;
+  }
+
   try {
     await Movie.findByIdAndUpdate(req.params.id, {
       title: data.title,
       durationMins: data.durationMins,
       genre: data.genre,
       description: data.description,
-      posterImage: data.posterImage || undefined,
+      posterImage: posterImage,
       status: data.status,
       rating: data.rating,
     });
