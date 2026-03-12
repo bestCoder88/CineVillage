@@ -1,5 +1,4 @@
 const Movie = require("../models/Movie");
-const Screening = require("../models/Screening");
 const {
   MOVIE_STATUS,
   AUDIT_ACTIONS,
@@ -7,7 +6,10 @@ const {
 } = require("../config/constants");
 const { appendAuditLog } = require("../services/auditLogService");
 const {
+  getMoviesWithActiveScreenings,
+  calculateMovieSummary,
   validateMovieLifecycleTransition,
+  validateDurationChange,
   deleteMovieWithRules,
 } = require("../services/movieService");
 const { validateMovieInput } = require("../utils/inputValidators");
@@ -28,7 +30,8 @@ function buildFormState({ movie = null, req, errors = [], formData = {} }) {
   };
 }
 
-exports.listMovies = asyncHandler(async (req, res) => {
+// List movies with filtering and search
+exports.listMovies = asyncHandler(async (req, res) => { 
   const { tab, q, deleteError } = req.query;
   const selectedTab = [
     "now-showing",
@@ -38,12 +41,13 @@ exports.listMovies = asyncHandler(async (req, res) => {
   ].includes(tab)
     ? tab
     : "now-showing";
-  const searchTerm = typeof q === "string" ? q.trim() : "";
+  const searchTerm = typeof q === "string" ? q.trim() : ""; 
   const deleteMessage =
     deleteError === "in-use"
       ? "This movie has scheduled screenings and cannot be deleted."
       : "";
 
+  // Build query based on filters
   const query = {};
   if (selectedTab === "now-showing") query.status = "Now Showing";
   if (selectedTab === "coming-soon") query.status = "Coming Soon";
@@ -52,47 +56,20 @@ exports.listMovies = asyncHandler(async (req, res) => {
     query.title = { $regex: escapeRegex(searchTerm), $options: "i" };
   }
 
-  const movies = await Movie.find(query).sort({ updatedAt: -1 });
-  const now = new Date();
-  const movieIds = movies.map((movie) => movie._id);
-  const activeScreeningsByMovieId = {};
-
-  if (movieIds.length > 0) {
-    const activeScreeningCounts = await Screening.aggregate([
-      { $match: { movie: { $in: movieIds }, endAt: { $gte: now } } },
-      { $group: { _id: "$movie", count: { $sum: 1 } } },
-    ]);
-
-    activeScreeningCounts.forEach((entry) => {
-      activeScreeningsByMovieId[String(entry._id)] = entry.count;
-    });
-  }
-
-  const moviesWithMetadata = movies.map((movie) => ({
-    ...(movie.toObject ? movie.toObject() : movie),
-    activeScreeningsCount: activeScreeningsByMovieId[String(movie._id)] || 0,
-  }));
-
-  const [nowShowingCount, comingSoonCount, archivedCount] = await Promise.all([
-    Movie.countDocuments({ status: MOVIE_STATUS.NOW_SHOWING }),
-    Movie.countDocuments({ status: MOVIE_STATUS.COMING_SOON }),
-    Movie.countDocuments({ status: MOVIE_STATUS.ARCHIVED }),
-  ]);
+  const moviesWithMetadata = await getMoviesWithActiveScreenings(query); // Get movies with active screenings count for listing page.
+  const summary = await calculateMovieSummary(); // Calculate summary counts for dashboard display.
 
   return res.render("movies/list", {
     movies: moviesWithMetadata,
     deleteMessage,
     filters: { tab: selectedTab, q: searchTerm },
-    summary: {
-      nowShowing: nowShowingCount,
-      comingSoon: comingSoonCount,
-      archived: archivedCount,
-    },
+    summary,
     username: req.session.username,
   });
 });
 
-exports.viewMovie = asyncHandler(async (req, res) => {
+// Show movie detail page
+exports.viewMovie = asyncHandler(async (req, res) => { 
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   return res.render("movies/view", {
@@ -101,7 +78,8 @@ exports.viewMovie = asyncHandler(async (req, res) => {
   });
 });
 
-exports.createForm = asyncHandler(async (req, res) => {
+// Show create form
+exports.createForm = asyncHandler(async (req, res) => { 
   return renderForm(
     res,
     "movies/form",
@@ -113,7 +91,8 @@ exports.createForm = asyncHandler(async (req, res) => {
   );
 });
 
-exports.createMovie = asyncHandler(async (req, res) => {
+// Handle create movie form submission
+exports.createMovie = asyncHandler(async (req, res) => { 
   const { errors, data, formData } = validateMovieInput(req.body);
 
   if (errors.length > 0) {
@@ -130,10 +109,9 @@ exports.createMovie = asyncHandler(async (req, res) => {
     );
   }
 
-  // Handle poster image: prioritize uploaded file over URL
+  
   let posterImage = data.posterImage || undefined;
   if (req.file) {
-    // Store relative path from public directory
     posterImage = `/uploads/posters/${req.file.filename}`;
   }
 
@@ -177,7 +155,8 @@ exports.createMovie = asyncHandler(async (req, res) => {
   return res.redirect("/movies");
 });
 
-exports.editForm = asyncHandler(async (req, res) => {
+// Show edit form for a movie
+exports.editForm = asyncHandler(async (req, res) => { 
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   return renderForm(
@@ -199,7 +178,7 @@ exports.editForm = asyncHandler(async (req, res) => {
   );
 });
 
-exports.updateMovie = asyncHandler(async (req, res) => {
+exports.updateMovie = asyncHandler(async (req, res) => { 
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   const { errors, data, formData } = validateMovieInput(req.body);
@@ -220,7 +199,8 @@ exports.updateMovie = asyncHandler(async (req, res) => {
     );
   }
 
-  const lifecycleErrors = await validateMovieLifecycleTransition({
+  // Validate if movie can transition to archived status (no future screenings).
+  const lifecycleErrors = await validateMovieLifecycleTransition({ 
     movieId: req.params.id,
     currentStatus: movie.status,
     nextStatus: data.status,
@@ -239,13 +219,31 @@ exports.updateMovie = asyncHandler(async (req, res) => {
     );
   }
 
-  // Handle poster image: prioritize uploaded file over URL
+// Validate if movie duration can be changed (prevent changes if there are future screenings).
+  const durationErrors = await validateDurationChange({ 
+    movieId: req.params.id,
+    currentDuration: movie.durationMins,
+    newDuration: data.durationMins,
+  });
+  if (durationErrors.length > 0) {
+    return renderForm(
+      res,
+      "movies/form",
+      buildFormState({
+        movie: movieStub,
+        req,
+        errors: [...errors, ...durationErrors],
+        formData,
+      }),
+      400,
+    );
+  }
+
+
   let posterImage = data.posterImage || undefined;
   if (req.file) {
-    // Store relative path from public directory
     posterImage = `/uploads/posters/${req.file.filename}`;
   } else if (!data.posterImage && movie.posterImage) {
-    // Keep existing poster if no new file or URL provided
     posterImage = movie.posterImage;
   }
 
@@ -299,6 +297,8 @@ exports.updateMovie = asyncHandler(async (req, res) => {
 exports.deleteMovie = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
   const deletionResult = await deleteMovieWithRules(movie._id);
+
+  // If movie is in use, redirect back with error message
   if (!deletionResult.deleted && deletionResult.reason === "in-use") {
     return res.redirect("/movies?deleteError=in-use");
   }

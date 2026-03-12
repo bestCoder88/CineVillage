@@ -41,9 +41,8 @@ const userSchema = new mongoose.Schema(
   },
 );
 
-// Pre-save hook that automatically hashes passwords using bcrypt before saving to DB.
+// Automatically hashes passwords using bcrypt before saving to DB.
 userSchema.pre("save", async function () {
-  // Only hash if password is modified or new
   if (!this.isModified("password")) {
     return;
   }

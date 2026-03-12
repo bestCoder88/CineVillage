@@ -1,6 +1,4 @@
 const Screening = require("../models/Screening");
-const Movie = require("../models/Movie");
-const Hall = require("../models/Hall");
 const {
   MOVIE_STATUS,
   AUDIT_ACTIONS,
@@ -17,6 +15,10 @@ const {
 const {
   validateScreeningSchedule,
   loadMoviesAndHalls,
+  getTodayOverview,
+  getMaintenanceScreenings,
+  getScreeningsWithFilters,
+  enrichScreeningsForDisplay,
 } = require("../services/screeningService");
 
 function buildFormState({
@@ -49,6 +51,7 @@ function buildFormState({
   };
 }
 
+// Format date to "YYYY-MM-DDTHH:mm" for datetime-local input
 function formatDateForInput(date) {
   if (!date) return "";
   const d = new Date(date);
@@ -60,6 +63,7 @@ function formatDateForInput(date) {
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
+// To find the display name of a movie or hall based on ID
 function findOptionName(options, id, fallback = "Unknown") {
   const found = (options || []).find(
     (option) => String(option._id) === String(id),
@@ -67,133 +71,32 @@ function findOptionName(options, id, fallback = "Unknown") {
   return found ? found.name || found.title || fallback : fallback;
 }
 
+// List screenings with filtering, search, and "today" tab special handling
 exports.listScreenings = asyncHandler(async (req, res) => {
   const { hallId, date, tab, q } = req.query;
-  const query = {};
   const now = new Date();
-  const selectedTab = ["today", "upcoming", "past", "all"].includes(tab)
-    ? tab
-    : "today";
-  const isDefaultTodayView = !tab;
   const normalizedQuery = typeof q === "string" ? q.trim() : "";
+  const validHallId = hallId && isValidObjectId(hallId) ? hallId : null;
 
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(now);
-  endOfToday.setHours(23, 59, 59, 999);
+  // Get screenings with filters and search
+  const { screenings, selectedTab } = await getScreeningsWithFilters({
+    hallId: validHallId,
+    date,
+    tab,
+    searchTerm: normalizedQuery,
+    now,
+  });
 
-  if (hallId && isValidObjectId(hallId)) {
-    query.hall = hallId;
-  }
+  // Enrich screenings with display fields
+  const enrichedScreenings = enrichScreeningsForDisplay(screenings, now);
 
-  const andConditions = [];
+  // Get today's overview statistics
+  const todayOverview = await getTodayOverview(validHallId, now);
 
-  if (selectedTab === "today") {
-    andConditions.push({ startAt: { $lte: endOfToday } });
-    andConditions.push({ endAt: { $gte: startOfToday } });
+  // Get halls and maintenance screenings
+  const { maintenanceScreenings, halls } = await getMaintenanceScreenings(now);
 
-    if (isDefaultTodayView) {
-      andConditions.push({ endAt: { $gte: now } });
-    }
-  } else if (selectedTab === "upcoming") {
-    andConditions.push({ startAt: { $gt: now } });
-  } else if (selectedTab === "past") {
-    andConditions.push({ endAt: { $lt: now } });
-  }
-
-  if (date) {
-    const startOfDay = new Date(date);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(date);
-    endOfDay.setHours(23, 59, 59, 999);
-    andConditions.push({ startAt: { $lte: endOfDay } });
-    andConditions.push({ endAt: { $gte: startOfDay } });
-  }
-
-  if (andConditions.length > 0) {
-    query.$and = andConditions;
-  }
-
-  if (normalizedQuery) {
-    const searchPattern = new RegExp(
-      normalizedQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "i",
-    );
-    const [matchingMovies, matchingHalls] = await Promise.all([
-      Movie.find({ title: searchPattern }).select("_id"),
-      Hall.find({ name: searchPattern }).select("_id"),
-    ]);
-
-    const movieIds = matchingMovies.map((movie) => movie._id);
-    const hallIds = matchingHalls.map((hall) => hall._id);
-
-    query.$or = [{ movie: { $in: movieIds } }, { hall: { $in: hallIds } }];
-  }
-
-  let screenings = await Screening.find(query)
-    .populate("movie", "title durationMins posterImage status")
-    .populate("hall", "name underMaintenance")
-    .sort({ startAt: 1 });
-
-  if (selectedTab === "today") {
-    const statusRank = (screening) => {
-      const startAtDate = new Date(screening.startAt);
-      const endAtDate = new Date(screening.endAt);
-      if (endAtDate < now) return 2;
-      if (startAtDate <= now && endAtDate >= now) return 0;
-      return 1;
-    };
-
-    screenings = screenings.sort((left, right) => {
-      const rankDiff = statusRank(left) - statusRank(right);
-      if (rankDiff !== 0) return rankDiff;
-      return new Date(left.startAt) - new Date(right.startAt);
-    });
-  }
-
-  const halls = await Hall.find().sort({ name: 1 });
-
-  // Fetch upcoming screenings in halls under maintenance
-  const maintenanceHallIds = halls
-    .filter((h) => h.underMaintenance)
-    .map((h) => h._id);
-
-  const maintenanceScreenings = await Screening.find({
-    hall: { $in: maintenanceHallIds },
-    endAt: { $gte: now },
-  })
-    .populate("movie", "title")
-    .populate("hall", "name")
-    .sort({ startAt: 1 })
-    .lean();
-
-  const todayOverviewQuery = {
-    $and: [
-      { startAt: { $lte: endOfToday } },
-      { endAt: { $gte: startOfToday } },
-    ],
-  };
-
-  if (hallId && isValidObjectId(hallId)) {
-    todayOverviewQuery.hall = hallId;
-  }
-
-  const todayOverviewScreenings =
-    await Screening.find(todayOverviewQuery).select("startAt endAt");
-  const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
-
-  const todayOverview = {
-    total: todayOverviewScreenings.length,
-    ongoing: todayOverviewScreenings.filter(
-      (screening) =>
-        new Date(screening.startAt) <= now && new Date(screening.endAt) >= now,
-    ).length,
-    startingSoon: todayOverviewScreenings.filter((screening) => {
-      const startAtDate = new Date(screening.startAt);
-      return startAtDate > now && startAtDate <= oneHourFromNow;
-    }).length,
-  };
-
+  // Prepare display date label
   const displayDate = date ? new Date(date) : now;
   const displayDateLabel = displayDate.toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -209,7 +112,7 @@ exports.listScreenings = asyncHandler(async (req, res) => {
   };
 
   return res.render("screenings/list", {
-    screenings,
+    screenings: enrichedScreenings,
     halls,
     maintenanceScreenings,
     filters: {
@@ -225,6 +128,7 @@ exports.listScreenings = asyncHandler(async (req, res) => {
   });
 });
 
+// Show screening detail page
 exports.viewScreening = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening", {
     populate: ["movie", "hall"],
@@ -236,6 +140,7 @@ exports.viewScreening = asyncHandler(async (req, res) => {
   });
 });
 
+// Show create form
 exports.createForm = asyncHandler(async (req, res) => {
   const { movies, halls } = await loadMoviesAndHalls();
   const { hallId } = req.query;
@@ -253,6 +158,7 @@ exports.createForm = asyncHandler(async (req, res) => {
   );
 });
 
+// Handle create screening form submission
 exports.createScreening = asyncHandler(async (req, res) => {
   const { errors, formData } = validateScreeningInput(req.body, {
     isValidObjectId,
@@ -289,6 +195,7 @@ exports.createScreening = asyncHandler(async (req, res) => {
     startAt,
   });
 
+  // If schedule validation fails, re-render form with errors
   if (scheduleErrors.length > 0) {
     return renderForm(
       res,
@@ -305,6 +212,7 @@ exports.createScreening = asyncHandler(async (req, res) => {
     );
   }
 
+  // Create the screening
   const createdScreening = await Screening.create({
     movie: movieId,
     hall: hallId,
@@ -322,6 +230,7 @@ exports.createScreening = asyncHandler(async (req, res) => {
   return res.redirect("/screenings");
 });
 
+// Show edit form for a screening
 exports.editForm = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening");
   const { movies, halls } = await loadMoviesAndHalls();
@@ -343,6 +252,7 @@ exports.editForm = asyncHandler(async (req, res) => {
   );
 });
 
+// Handle edit screening form submission
 exports.updateScreening = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening");
 
@@ -357,6 +267,7 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   const screeningStub = { _id: req.params.id };
 
   if (errors.length > 0) {
+    // If basic validation fails, re-render form with errors
     return renderForm(
       res,
       "screenings/form",
@@ -386,6 +297,7 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   });
 
   if (scheduleErrors.length > 0) {
+    // If schedule validation fails, re-render form with errors
     return renderForm(
       res,
       "screenings/form",
@@ -402,6 +314,7 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   }
 
   await Screening.findByIdAndUpdate(req.params.id, {
+    // Update the screening
     movie: movieId,
     hall: hallId,
     startAt: startDate,
@@ -418,6 +331,7 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   return res.redirect("/screenings");
 });
 
+// Handle screening deletion
 exports.deleteScreening = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening");
   await Screening.findByIdAndDelete(screening._id);

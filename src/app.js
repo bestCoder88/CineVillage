@@ -1,7 +1,10 @@
 const express = require("express");
 const path = require("path");
 const session = require("express-session");
+const csrf = require("csurf");
+const { MongoStore } = require("connect-mongo");
 const { TIME } = require("./config/constants");
+const { env } = require("./config/env");
 const authRoutes = require("./routes/auth");
 const hallRoutes = require("./routes/halls");
 const seatPlanRoutes = require("./routes/seatPlans");
@@ -14,16 +17,20 @@ const requireAuth = require("./middlewares/requireAuth");
 
 const app = express();
 
-// View engine setup (EJS for server-side rendering)
+// View engine setup 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 
 // Session middleware setup
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "cinevillage-secret-key",
+    secret: env.sessionSecret,
     resave: false,
     saveUninitialized: false,
+    store: MongoStore.create({
+      mongoUrl: `${env.mongoUri}/${env.mongoDbName}`,
+      touchAfter: 24 * 3600, // Lazy session update - 24 hours
+    }),
     cookie: {
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
@@ -38,6 +45,14 @@ app.use(express.json()); // For JSON payloads
 
 // Static files (CSS, JS, images)
 app.use(express.static(path.join(__dirname, "../public")));
+
+// CSRF protection for all state-changing requests.
+const csrfProtection = csrf();
+app.use(csrfProtection);
+app.use((req, res, next) => {
+  res.locals.csrfToken = req.csrfToken();
+  next();
+});
 
 // Routes
 
@@ -66,6 +81,15 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  if (err && err.code === "EBADCSRFTOKEN") {
+    return res.status(403).render("error", {
+      title: "Invalid Request",
+      message:
+        "Your form session has expired or the request is invalid. Please refresh and try again.",
+      statusCode: 403,
+    });
+  }
+
   console.error("Error:", err);
   res.status(err.status || 500).render("error", {
     title: "Error",

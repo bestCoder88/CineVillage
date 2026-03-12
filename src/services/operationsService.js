@@ -1,4 +1,5 @@
 const Operation = require("../models/Operation");
+const Screening = require("../models/Screening");
 const { DEFAULT_HOURS } = require("../config/constants");
 
 const DAY_LABELS = [
@@ -225,6 +226,51 @@ function validateScreeningWithinOperatingHours({
   return { isValid: true };
 }
 
+// Validate that new operating hours don't conflict with ongoing/future screenings
+async function validateOperatingHoursChange(newWeeklyHours) {
+  const now = new Date();
+
+  // Find all ongoing and future screenings
+  const screenings = await Screening.find({ endAt: { $gte: now } })
+    .populate("movie", "title")
+    .populate("hall", "name")
+    .sort({ startAt: 1 });
+
+  if (screenings.length === 0) {
+    return { isValid: true, conflictingScreenings: [] };
+  }
+
+  const conflictingScreenings = [];
+
+  for (const screening of screenings) {
+    const validation = validateScreeningWithinOperatingHours({
+      startDate: new Date(screening.startAt),
+      endDate: new Date(screening.endAt),
+      weeklyHours: newWeeklyHours,
+    });
+
+    if (!validation.isValid) {
+      const isOngoing =
+        new Date(screening.startAt) <= now && new Date(screening.endAt) >= now;
+
+      conflictingScreenings.push({
+        id: screening._id,
+        movieTitle: screening.movie?.title || "Unknown Movie",
+        hallName: screening.hall?.name || "Unknown Hall",
+        startAt: screening.startAt,
+        endAt: screening.endAt,
+        isOngoing,
+        reason: validation.message,
+      });
+    }
+  }
+
+  return {
+    isValid: conflictingScreenings.length === 0,
+    conflictingScreenings,
+  };
+}
+
 module.exports = {
   getOperationConfig,
   saveOperationWeeklyHours,
@@ -232,4 +278,5 @@ module.exports = {
   parseWeeklyHoursInput,
   mapWeeklyHoursForView,
   validateScreeningWithinOperatingHours,
+  validateOperatingHoursChange,
 };

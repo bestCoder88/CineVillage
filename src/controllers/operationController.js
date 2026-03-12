@@ -6,6 +6,7 @@ const {
   saveOperationWeeklyHours,
   parseWeeklyHoursInput,
   mapWeeklyHoursForView,
+  validateOperatingHoursChange,
 } = require("../services/operationsService");
 
 exports.showOperations = asyncHandler(async (req, res) => {
@@ -23,6 +24,7 @@ exports.showOperations = asyncHandler(async (req, res) => {
       errors: [],
       successMessage,
       weeklyHours: mapWeeklyHoursForView(config.weeklyHours),
+      conflictingScreenings: [],
     },
     200,
   );
@@ -38,7 +40,46 @@ exports.updateOperations = asyncHandler(async (req, res) => {
       {
         username: req.session.username,
         errors,
+        successMessage: "",
         weeklyHours: mapWeeklyHoursForView(weeklyHours),
+      },
+      400,
+    );
+  }
+
+  // Validate that new hours don't conflict with ongoing/future screenings
+  const { isValid, conflictingScreenings } =
+    await validateOperatingHoursChange(weeklyHours);
+
+  if (!isValid) {
+    const conflictErrors = [
+      "Cannot update operating hours: the following screenings would fall outside the new hours:",
+    ];
+
+    conflictingScreenings.forEach((screening) => {
+      const timeStr = new Date(screening.startAt).toLocaleString("en-GB", {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+      const status = screening.isOngoing ? "(ONGOING)" : "(SCHEDULED)";
+      conflictErrors.push(
+        `${status} "${screening.movieTitle}" in ${screening.hallName} at ${timeStr}`,
+      );
+    });
+
+    conflictErrors.push(
+      "Please reschedule or cancel these screenings before changing operating hours.",
+    );
+
+    return renderForm(
+      res,
+      "operations/index",
+      {
+        username: req.session.username,
+        errors: conflictErrors,
+        successMessage: "",
+        weeklyHours: mapWeeklyHoursForView(weeklyHours),
+        conflictingScreenings,
       },
       400,
     );

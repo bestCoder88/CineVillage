@@ -158,6 +158,7 @@
          <a href="/halls/<%= hall._id %>/view" class="btn-icon btn-view" title="View">●</a>
          <a href="/halls/<%= hall._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
          <form method="POST" action="/halls/<%= hall._id %>/delete" class="inline-form">
+           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
            <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this hall?')" title="Delete">×</button>
          </form>
       </td>

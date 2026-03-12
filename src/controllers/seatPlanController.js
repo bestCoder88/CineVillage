@@ -1,11 +1,14 @@
 const SeatPlan = require("../models/SeatPlan");
-const Hall = require("../models/Hall");
-const {
-  AUDIT_ACTIONS,
-  ENTITY_TYPES,
-  SEAT_TYPES,
-} = require("../config/constants");
+const { AUDIT_ACTIONS, ENTITY_TYPES } = require("../config/constants");
 const { appendAuditLog } = require("../services/auditLogService");
+const {
+  getAllSeatPlanNames,
+  getSeatPlansWithUsageMetadata,
+  calculateSeatPlanSummary,
+  calculateAccessibleSeats,
+  getAssignedHalls,
+  deleteSeatPlanWithRules,
+} = require("../services/seatPlanService");
 const { validateAndNormalizeSeatRows } = require("../utils/seatRows");
 const {
   renderForm,
@@ -43,66 +46,15 @@ exports.listSeatPlans = asyncHandler(async (req, res) => {
       ? "This seat plan is currently assigned to one or more halls and cannot be deleted."
       : "";
 
-  // Fetch all seat plan names for the dropdown
-  const allSeatPlans = await SeatPlan.find()
-    .select("name")
-    .sort({ name: 1 })
-    .lean();
-  const allSeatPlanNames = allSeatPlans.map((p) => p.name);
+  const allSeatPlanNames = await getAllSeatPlanNames();
 
   const query = {};
   if (searchTerm) {
     query.name = { $regex: escapeRegex(searchTerm), $options: "i" };
   }
 
-  const seatPlans = await SeatPlan.find(query).sort({ name: 1 });
-
-  const seatPlanIds = seatPlans.map((plan) => plan._id);
-  const usageByPlanId = {};
-
-  if (seatPlanIds.length > 0) {
-    const hallsUsage = await Hall.aggregate([
-      {
-        $match: {
-          seatPlan: { $in: seatPlanIds },
-        },
-      },
-      {
-        $group: {
-          _id: "$seatPlan",
-          hallNames: { $push: "$name" },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    hallsUsage.forEach((entry) => {
-      usageByPlanId[String(entry._id)] = {
-        count: entry.count,
-        hallNames: entry.hallNames,
-      };
-    });
-  }
-
-  const plansWithMetadata = seatPlans.map((plan) => {
-    const usage = usageByPlanId[String(plan._id)] || {
-      count: 0,
-      hallNames: [],
-    };
-    return {
-      ...(plan.toObject ? plan.toObject() : plan),
-      usedBy: usage.hallNames,
-      usageCount: usage.count,
-      isInUse: usage.count > 0,
-    };
-  });
-
-  const inUsePlans = plansWithMetadata.filter((p) => p.isInUse).length;
-  const unusedPlans = plansWithMetadata.filter((p) => !p.isInUse).length;
-  const totalSeatsAcross = seatPlans.reduce(
-    (sum, plan) => sum + plan.totalSeats,
-    0,
-  );
+  const plansWithMetadata = await getSeatPlansWithUsageMetadata(query);
+  const summary = calculateSeatPlanSummary(plansWithMetadata);
 
   // Filter by usage tab
   let filteredPlans = plansWithMetadata;
@@ -117,11 +69,7 @@ exports.listSeatPlans = asyncHandler(async (req, res) => {
     allSeatPlanNames,
     filters: { q: searchTerm, usage: selectedUsage },
     deleteMessage,
-    summary: {
-      inUse: inUsePlans,
-      unused: unusedPlans,
-      totalSeats: totalSeatsAcross,
-    },
+    summary,
     username: req.session.username,
   });
 });
@@ -142,16 +90,8 @@ exports.createForm = (req, res) => {
 exports.viewSeatPlan = asyncHandler(async (req, res) => {
   const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
 
-  const assignedHalls = await Hall.find({ seatPlan: plan._id })
-    .select("name underMaintenance")
-    .sort({ name: 1 });
-
-  const accessibleSeats = plan.seatRows.reduce((sum, row) => {
-    return (
-      sum +
-      row.seats.filter((seat) => seat.type === SEAT_TYPES.WHEELCHAIR).length
-    );
-  }, 0);
+  const assignedHalls = await getAssignedHalls(plan._id);
+  const accessibleSeats = calculateAccessibleSeats(plan);
 
   return res.render("seat-plans/view", {
     plan,
@@ -332,12 +272,13 @@ exports.updateSeatPlan = asyncHandler(async (req, res) => {
 exports.deleteSeatPlan = asyncHandler(async (req, res) => {
   const plan = await requireEntity(SeatPlan, req.params.id, "Seat plan");
 
-  const inUse = await Hall.exists({ seatPlan: plan._id });
-  if (inUse) {
+  const deletionResult = await deleteSeatPlanWithRules(plan._id);
+  if (!deletionResult.deleted && deletionResult.reason === "in-use") {
     return res.redirect("/seat-plans?deleteError=in-use");
   }
-
-  await SeatPlan.findByIdAndDelete(plan._id);
+  if (!deletionResult.deleted) {
+    await requireEntity(SeatPlan, req.params.id, "Seat plan");
+  }
 
   await appendAuditLog({
     req,

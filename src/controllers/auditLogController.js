@@ -2,7 +2,7 @@ const AuditLog = require("../models/AuditLog");
 const { LIMITS } = require("../config/constants");
 const { asyncHandler } = require("../utils/controllerHelpers");
 
-exports.listAuditLogs = asyncHandler(async (req, res) => {
+exports.listAuditLogs = asyncHandler(async (req, res) => { 
   const {
     entityType = "",
     action = "",
@@ -13,19 +13,19 @@ exports.listAuditLogs = asyncHandler(async (req, res) => {
 
   const query = {};
 
-  if (entityType) {
+  if (entityType) { 
     query.entityType = entityType;
   }
 
-  if (action) {
+  if (action) { 
     query.action = action;
   }
 
-  if (username && typeof username === "string") {
+  if (username && typeof username === "string") { 
     query.username = { $regex: username.trim(), $options: "i" };
   }
 
-  if (from || to) {
+  if (from || to) { 
     query.timestamp = {};
     if (from) {
       const fromDate = new Date(from);

@@ -1,12 +1,11 @@
 const Hall = require("../models/Hall");
-const Screening = require("../models/Screening");
-const {
-  AUDIT_ACTIONS,
-  ENTITY_TYPES,
-  SEAT_TYPES,
-} = require("../config/constants");
+const { AUDIT_ACTIONS, ENTITY_TYPES } = require("../config/constants");
 const { appendAuditLog } = require("../services/auditLogService");
 const {
+  getAllHallNames,
+  getHallsWithTodayScreenings,
+  calculateHallSummary,
+  calculateWheelchairSeats,
   loadSeatPlans,
   resolveAssignableSeatPlan,
   deleteHallWithRules,
@@ -48,9 +47,7 @@ exports.listHalls = asyncHandler(async (req, res) => {
       ? "This hall has scheduled screenings and cannot be deleted."
       : "";
 
-  // Fetch all hall names for the dropdown
-  const allHalls = await Hall.find().select("name").sort({ name: 1 }).lean();
-  const allHallNames = allHalls.map((h) => h.name);
+  const allHallNames = await getAllHallNames();
 
   const query = {};
   if (searchTerm) {
@@ -62,65 +59,15 @@ exports.listHalls = asyncHandler(async (req, res) => {
     query.underMaintenance = true;
   }
 
-  const halls = await Hall.find(query)
-    .populate("seatPlan", "name totalSeats seatRows")
-    .sort({ name: 1 });
-
-  const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  const endOfToday = new Date(now);
-  endOfToday.setHours(23, 59, 59, 999);
-
-  const hallIds = halls.map((hall) => hall._id);
-  const todayScreeningsByHallId = {};
-
-  if (hallIds.length > 0) {
-    const todayScreeningCounts = await Screening.aggregate([
-      {
-        $match: {
-          hall: { $in: hallIds },
-          $and: [
-            { startAt: { $lte: endOfToday } },
-            { endAt: { $gte: startOfToday } },
-          ],
-        },
-      },
-      {
-        $group: {
-          _id: "$hall",
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    todayScreeningCounts.forEach((entry) => {
-      todayScreeningsByHallId[String(entry._id)] = entry.count;
-    });
-  }
-
-  const hallsWithMetadata = halls.map((hall) => ({
-    ...(hall.toObject ? hall.toObject() : hall),
-    todayScreeningsCount: todayScreeningsByHallId[String(hall._id)] || 0,
-  }));
-
-  const activeHalls = halls.filter((h) => !h.underMaintenance).length;
-  const maintenanceHalls = halls.filter((h) => h.underMaintenance).length;
-  const totalSeatsAcross = halls.reduce(
-    (sum, hall) => sum + (hall.seatPlan?.totalSeats || 0),
-    0,
-  );
+  const hallsWithMetadata = await getHallsWithTodayScreenings(query);
+  const summary = calculateHallSummary(hallsWithMetadata);
 
   return res.render("halls/list", {
     halls: hallsWithMetadata,
     allHallNames,
     filters: { q: searchTerm, status: statusFilter },
     deleteMessage,
-    summary: {
-      active: activeHalls,
-      underMaintenance: maintenanceHalls,
-      totalSeats: totalSeatsAcross,
-    },
+    summary,
     username: req.session.username,
   });
 });
@@ -130,16 +77,7 @@ exports.viewHall = asyncHandler(async (req, res) => {
     populate: { path: "seatPlan", select: "name totalSeats seatRows" },
   });
 
-  // Calculate wheelchair seats
-  let wheelchairSeats = 0;
-  if (hall.seatPlan && hall.seatPlan.seatRows) {
-    wheelchairSeats = hall.seatPlan.seatRows.reduce((sum, row) => {
-      return (
-        sum +
-        row.seats.filter((seat) => seat.type === SEAT_TYPES.WHEELCHAIR).length
-      );
-    }, 0);
-  }
+  const wheelchairSeats = calculateWheelchairSeats(hall);
 
   return res.render("halls/view", {
     hall,

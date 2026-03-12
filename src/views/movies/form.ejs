@@ -17,7 +17,8 @@
 </div>
 <% } %>
 
-<form method="POST" action="<%= movie ? `/movies/${movie._id}` : '/movies' %>" id="movieForm" enctype="multipart/form-data">
+<form method="POST" action="<%= movie ? `/movies/${movie._id}?_csrf=${encodeURIComponent(csrfToken)}` : `/movies?_csrf=${encodeURIComponent(csrfToken)}` %>" id="movieForm" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
   <div class="form-group">
     <label for="title">Movie Title</label>
     <input type="text" id="title" name="title" required value="<%= formData.title || '' %>" />

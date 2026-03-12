@@ -18,6 +18,7 @@
 <% } %>
 
 <form method="POST" action="<%= screening ? `/screenings/${screening._id}` : '/screenings' %>" id="screeningForm">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
   <div class="form-group">
     <label for="movieId">Movie</label>
     <select id="movieId" name="movieId" required>

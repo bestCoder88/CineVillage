@@ -24,6 +24,10 @@ router.post("/dologin", async (req, res) => {
       return res.redirect("/login");
     }
 
+    if (!foundUser.isActive) {
+      return res.redirect("/login");
+    }
+
     // Compare password with hashed password
     const isPasswordValid = await bcrypt.compare(password, foundUser.password);
 
@@ -44,13 +48,17 @@ router.post("/dologin", async (req, res) => {
   }
 });
 
-
 router.get("/logout", (req, res) => {
   if (req.session) {
-    req.session.userId = null;
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Logout error:", err);
+      }
+      res.redirect("/login");
+    });
+  } else {
+    res.redirect("/login");
   }
-
-  res.redirect("/login");
 });
 
 module.exports = router;

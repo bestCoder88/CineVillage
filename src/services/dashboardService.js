@@ -77,7 +77,8 @@ function getTodayOperatingWindow(startOfDay, weeklyHours) {
   };
 }
 
-function calculateFreeWindows(screenings, now, operatingWindow) {
+// Returns list of free time windows for scheduling new screenings, based on existing screenings and today's operating hours.
+function calculateFreeWindows(screenings, now, operatingWindow) { 
   if (
     !operatingWindow ||
     operatingWindow.isClosed ||
@@ -123,7 +124,8 @@ function calculateFreeWindows(screenings, now, operatingWindow) {
   return windows;
 }
 
-function findNextAvailable(screenings, now, operatingWindow) {
+
+function findNextAvailable(screenings, now, operatingWindow) { 
   if (
     !operatingWindow ||
     operatingWindow.isClosed ||

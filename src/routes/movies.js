@@ -27,7 +27,7 @@ router.get("/create", movieController.createForm);
 // Show movie detail
 router.get("/:id/view", movieController.viewMovie);
 
-// Create new movie (with file upload support)
+// Create new movie 
 router.post(
   "/",
   uploadPoster.single("posterFile"),
@@ -38,7 +38,7 @@ router.post(
 // Show edit form
 router.get("/:id/edit", movieController.editForm);
 
-// Update movie (with file upload support)
+// Update movie 
 router.post(
   "/:id",
   uploadPoster.single("posterFile"),

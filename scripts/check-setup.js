@@ -39,7 +39,7 @@ try {
 console.log("3. Checking environment variables...");
 require("dotenv").config();
 
-const requiredEnvVars = ["PORT", "MONGODB_URI", "MONGODB_DB"];
+const requiredEnvVars = ["PORT", "MONGODB_URI", "MONGODB_DB", "SESSION_SECRET"];
 const missingVars = [];
 
 requiredEnvVars.forEach((varName) => {
