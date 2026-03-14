@@ -108,7 +108,7 @@
       </td>
       <td class="action-buttons">
         <a href="/seat-plans/<%= plan._id %>" class="btn-icon btn-view" title="View">●</a>
-        <a href="/seat-plans/<%= plan._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
+        <!-- <a href="/seat-plans/<%= plan._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a> -->
         <form method="POST" action="/seat-plans/<%= plan._id %>/delete" class="inline-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
           <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this seat plan?')" title="Delete">×</button>

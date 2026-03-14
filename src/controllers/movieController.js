@@ -31,7 +31,7 @@ function buildFormState({ movie = null, req, errors = [], formData = {} }) {
 }
 
 // List movies with filtering and search
-exports.listMovies = asyncHandler(async (req, res) => { 
+exports.listMovies = asyncHandler(async (req, res) => {
   const { tab, q, deleteError } = req.query;
   const selectedTab = [
     "now-showing",
@@ -41,7 +41,7 @@ exports.listMovies = asyncHandler(async (req, res) => {
   ].includes(tab)
     ? tab
     : "now-showing";
-  const searchTerm = typeof q === "string" ? q.trim() : ""; 
+  const searchTerm = typeof q === "string" ? q.trim() : "";
   const deleteMessage =
     deleteError === "in-use"
       ? "This movie has scheduled screenings and cannot be deleted."
@@ -69,7 +69,7 @@ exports.listMovies = asyncHandler(async (req, res) => {
 });
 
 // Show movie detail page
-exports.viewMovie = asyncHandler(async (req, res) => { 
+exports.viewMovie = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   return res.render("movies/view", {
@@ -79,7 +79,7 @@ exports.viewMovie = asyncHandler(async (req, res) => {
 });
 
 // Show create form
-exports.createForm = asyncHandler(async (req, res) => { 
+exports.createForm = asyncHandler(async (req, res) => {
   return renderForm(
     res,
     "movies/form",
@@ -92,7 +92,7 @@ exports.createForm = asyncHandler(async (req, res) => {
 });
 
 // Handle create movie form submission
-exports.createMovie = asyncHandler(async (req, res) => { 
+exports.createMovie = asyncHandler(async (req, res) => {
   const { errors, data, formData } = validateMovieInput(req.body);
 
   if (errors.length > 0) {
@@ -109,7 +109,6 @@ exports.createMovie = asyncHandler(async (req, res) => {
     );
   }
 
-  
   let posterImage = data.posterImage || undefined;
   if (req.file) {
     posterImage = `/uploads/posters/${req.file.filename}`;
@@ -156,7 +155,7 @@ exports.createMovie = asyncHandler(async (req, res) => {
 });
 
 // Show edit form for a movie
-exports.editForm = asyncHandler(async (req, res) => { 
+exports.editForm = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   return renderForm(
@@ -178,7 +177,7 @@ exports.editForm = asyncHandler(async (req, res) => {
   );
 });
 
-exports.updateMovie = asyncHandler(async (req, res) => { 
+exports.updateMovie = asyncHandler(async (req, res) => {
   const movie = await requireEntity(Movie, req.params.id, "Movie");
 
   const { errors, data, formData } = validateMovieInput(req.body);
@@ -200,7 +199,7 @@ exports.updateMovie = asyncHandler(async (req, res) => {
   }
 
   // Validate if movie can transition to archived status (no future screenings).
-  const lifecycleErrors = await validateMovieLifecycleTransition({ 
+  const lifecycleErrors = await validateMovieLifecycleTransition({
     movieId: req.params.id,
     currentStatus: movie.status,
     nextStatus: data.status,
@@ -219,8 +218,8 @@ exports.updateMovie = asyncHandler(async (req, res) => {
     );
   }
 
-// Validate if movie duration can be changed (prevent changes if there are future screenings).
-  const durationErrors = await validateDurationChange({ 
+  // Block changes if there are ongoing or upcoming screenings
+  const durationErrors = await validateDurationChange({
     movieId: req.params.id,
     currentDuration: movie.durationMins,
     newDuration: data.durationMins,
@@ -238,7 +237,6 @@ exports.updateMovie = asyncHandler(async (req, res) => {
       400,
     );
   }
-
 
   let posterImage = data.posterImage || undefined;
   if (req.file) {

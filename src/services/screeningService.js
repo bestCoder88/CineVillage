@@ -352,6 +352,13 @@ function enrichScreeningsForDisplay(screenings, now) {
   });
 }
 
+// Check if a screening is currently ongoing.
+function isScreeningOngoing(screening, now = new Date()) {
+  const startAtDate = new Date(screening.startAt);
+  const endAtDate = new Date(screening.endAt);
+  return startAtDate <= now && endAtDate > now;
+}
+
 module.exports = {
   validateScreeningSchedule,
   loadMoviesAndHalls,
@@ -363,4 +370,5 @@ module.exports = {
   getMaintenanceScreenings,
   getScreeningsWithFilters,
   enrichScreeningsForDisplay,
+  isScreeningOngoing,
 };

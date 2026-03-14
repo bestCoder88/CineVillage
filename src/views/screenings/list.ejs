@@ -15,6 +15,16 @@
   </div>
 </div>
 
+<% if (errors && errors.length > 0) { %>
+<div class="alert alert-error">
+  <ul class="error-list">
+    <% errors.forEach((error) => { %>
+    <li><%= error %></li>
+    <% }) %>
+  </ul>
+</div>
+<% } %>
+
 <% if (maintenanceScreenings && maintenanceScreenings.length > 0) { %>
 <div class="maintenance-alert-section">
   <h3 class="maintenance-alert-title">Screenings Scheduled in Halls Under Maintenance</h3>
@@ -125,7 +135,7 @@
         <a href="/screenings/<%= screening._id %>/view" class="btn-icon btn-view" title="View">●</a>
         <% if (!screening.isCompleted) { %>
           <a href="/screenings/<%= screening._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
-          <form method="POST" action="/screenings/<%= screening._id %>/delete" class="inline-form">
+          <form method="POST" action="/screenings/<%= screening._id %>/delete?tab=<%= filters.tab %><%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="inline-form">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
             <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this screening?')" title="Delete">×</button>
           </form>

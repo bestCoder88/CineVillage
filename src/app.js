@@ -40,8 +40,8 @@ app.use(
 );
 
 // Body parsing middleware
-app.use(express.urlencoded({ extended: true })); // For form submissions
-app.use(express.json()); // For JSON payloads
+app.use(express.urlencoded({ extended: true })); 
+app.use(express.json()); 
 
 // Static files (CSS, JS, images)
 app.use(express.static(path.join(__dirname, "../public")));

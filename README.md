@@ -1,96 +1,43 @@
+# Viviana Wijaya
+# A0300063B
+
 # CineVillage Admin Portal
+## Additional Features Implemented
 
-CineVillage is a server-side rendered cinema operations system for internal staff use. It helps teams manage movies, seat plans, halls, screenings, weekly operating hours, and operational audit logs.
+# Operations Settings
+- Operating hour and day configuration
+- Protection against configuration changes that would conflict with existing screenings
 
-## Project Overview
+# Audit Log
+- Immutable action history for CRUD operations
+- Records the user, entity type (hall/movie/etc), action performed, and timestamp
 
-The system is built with Express + EJS + MongoDB (Mongoose) and follows a layered MVC style:
-
-- Routes define URL endpoints
-- Controllers handle HTTP concerns (request parsing, responses, form errors)
-- Services implement business rules and domain logic
-- Models define database schema and persistence behavior
-- Views render server-side pages (EJS)
-
-The product emphasizes data integrity with validations around scheduling conflicts, hall maintenance, operating-hour constraints, seat-layout rules, and safe deletion rules.
-
-## Features
-
-- Authentication
-- Login/logout with session-based auth (`express-session` + Mongo session store)
-- Protected management pages
-
-- Dashboard
-- KPI summary: active movies, screenings today, active/maintenance halls
+# Dashboard
 - Hall operations view (availability windows, next available slot)
 - Upcoming screenings list
 - Operational alerts (maintenance conflicts, overlapping screenings, outside operating hours, missing assignments)
 
-- Movie Management
-- Create, view, edit, delete movies
-- Poster upload (JPG/PNG, max 5MB)
-- Status lifecycle (`Now Showing`, `Coming Soon`, `Archived`)
-- Business rules to prevent archiving or duration changes when future screenings exist
+# Movie Management
+- Lifecycle controls for movies (active, archived)
+- Prevent deletion or archival when future screenings exist
+- Prevent duration changes that would invalidate scheduled screenings
 
-- Hall Management
-- Create, view, edit, delete halls
-- Assign seat plans to halls
-- Toggle maintenance state
+# Hall Management
+- Hall configuration including seating layout and maintenance status
+- Automatic safeguards preventing scheduling in halls under maintenance
 - Prevent deletion when screenings exist
 
-- Seat Plan Management
-- Visual seat editor with row/seat configuration
-- Seat type support (`standard`, `wheelchair`)
-- Automatic total seat calculation
+# Seat Plan Management
+- Reusable seat plan configurations that can be assigned to multiple halls
 - Prevent deletion when seat plan is assigned to halls
 
-- Screening Management
-- Create, view, edit, delete screenings
+# Screening Management
 - Conflict detection (no overlapping screenings in the same hall)
 - Prevent scheduling in the past
 - Prevent scheduling archived movies/new screenings in halls under maintenance
 - Enforce screening within configured operating hours
-- Filtering by hall/date/tab/search
 
-- Operations Settings
-- Weekly operating-hour configuration (Mon-Sun)
-- Validation for time format and open/close consistency
-- Validation against existing ongoing/future screenings before saving new hours
 
-- Audit Log
-- Immutable action history for create/update/archive/delete/cancel operations
-- Filter by entity, action, username, and date range
-
-## High-Level Architecture
-
-```text
-Browser (EJS-rendered pages + small JS widgets)
-        |
-        v
-Express App (src/app.js)
-  - middleware (sessions, parsers, static files)
-  - auth guard
-  - route modules
-        |
-        v
-Controllers (src/controllers)
-  - HTTP orchestration
-  - form error handling
-        |
-        v
-Services (src/services)
-  - business rules
-  - scheduling logic
-  - dashboard aggregations
-        |
-        v
-Mongoose Models (src/models)
-  - schema constraints
-  - hooks/statics
-        |
-        v
-MongoDB
-```
 
 ### Main Runtime Flow
 
@@ -145,29 +92,6 @@ MongoDB
 - `Operations` is a singleton-style config document
 - Business logic prevents deleting entities when references are still in active use
 
-## Project Structure
-
-```text
-src/
-  app.js
-  server.js
-  config/
-  controllers/
-  db/
-  middlewares/
-  models/
-  routes/
-  services/
-  utils/
-  views/
-public/
-  css/
-  js/
-scripts/
-  check-setup.js
-  seedUser.js
-```
-
 ## Environment Variables
 
 Create a `.env` file in the project root.
@@ -176,7 +100,7 @@ Create a `.env` file in the project root.
 PORT=3000
 MONGODB_URI=mongodb://127.0.0.1:27017
 MONGODB_DB=cinevillage
-SESSION_SECRET=replace-with-a-long-random-secret
+SESSION_SECRET=replace-with-a-random-secret
 ```
 
 ## Local Development Setup

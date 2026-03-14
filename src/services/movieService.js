@@ -6,7 +6,7 @@ const ARCHIVE_BLOCKED_MESSAGE =
   "Cannot archive this movie. It has scheduled screenings in the future. Please remove all future screenings first.";
 
 const DURATION_CHANGE_BLOCKED_MESSAGE =
-  "Cannot change movie duration. This movie has scheduled screenings in the future. Please remove all future screenings first.";
+  "Cannot change movie duration. This movie has ongoing or upcoming screenings. Please remove those screenings first.";
 
 // Get movies with count of active screenings for listing page.
 async function getMoviesWithActiveScreenings(query = {}) {
@@ -16,7 +16,7 @@ async function getMoviesWithActiveScreenings(query = {}) {
   const activeScreeningsByMovieId = {};
 
   // Avoid running aggregate if no movies found
-  if (movieIds.length > 0) { 
+  if (movieIds.length > 0) {
     const activeScreeningCounts = await Screening.aggregate([
       { $match: { movie: { $in: movieIds }, endAt: { $gte: now } } },
       { $group: { _id: "$movie", count: { $sum: 1 } } },
@@ -33,7 +33,7 @@ async function getMoviesWithActiveScreenings(query = {}) {
   }));
 }
 
-// Calculate summary counts 
+// Calculate summary counts
 async function calculateMovieSummary() {
   const [nowShowingCount, comingSoonCount, archivedCount] = await Promise.all([
     Movie.countDocuments({ status: MOVIE_STATUS.NOW_SHOWING }),
@@ -84,20 +84,20 @@ async function validateDurationChange({
     return [];
   }
 
-  // Check if there are any future screenings for this movie
-  const futureScreening = await Screening.exists({
+  // Check if there are any ongoing or upcoming screenings for this movie
+  const activeOrUpcomingScreening = await Screening.exists({
     movie: movieId,
-    startAt: { $gte: new Date() },
+    endAt: { $gt: new Date() },
   });
 
-  if (!futureScreening) {
+  if (!activeOrUpcomingScreening) {
     return [];
   }
 
   return [DURATION_CHANGE_BLOCKED_MESSAGE];
 }
 
-// delete movie only if it has no screenings 
+// delete movie only if it has no screenings
 async function deleteMovieWithRules(movieId) {
   const inUse = await Screening.exists({ movie: movieId });
   if (inUse) {

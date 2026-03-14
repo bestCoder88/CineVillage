@@ -71,14 +71,16 @@ function findOptionName(options, id, fallback = "Unknown") {
   return found ? found.name || found.title || fallback : fallback;
 }
 
-// List screenings with filtering, search, and "today" tab special handling
-exports.listScreenings = asyncHandler(async (req, res) => {
+async function renderScreeningsListPage(
+  req,
+  res,
+  { errors = [], status = 200 } = {},
+) {
   const { hallId, date, tab, q } = req.query;
   const now = new Date();
   const normalizedQuery = typeof q === "string" ? q.trim() : "";
   const validHallId = hallId && isValidObjectId(hallId) ? hallId : null;
 
-  // Get screenings with filters and search
   const { screenings, selectedTab } = await getScreeningsWithFilters({
     hallId: validHallId,
     date,
@@ -87,16 +89,10 @@ exports.listScreenings = asyncHandler(async (req, res) => {
     now,
   });
 
-  // Enrich screenings with display fields
   const enrichedScreenings = enrichScreeningsForDisplay(screenings, now);
-
-  // Get today's overview statistics
   const todayOverview = await getTodayOverview(validHallId, now);
-
-  // Get halls and maintenance screenings
   const { maintenanceScreenings, halls } = await getMaintenanceScreenings(now);
 
-  // Prepare display date label
   const displayDate = date ? new Date(date) : now;
   const displayDateLabel = displayDate.toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -111,10 +107,11 @@ exports.listScreenings = asyncHandler(async (req, res) => {
     all: "All Screenings",
   };
 
-  return res.render("screenings/list", {
+  return res.status(status).render("screenings/list", {
     screenings: enrichedScreenings,
     halls,
     maintenanceScreenings,
+    errors,
     filters: {
       hallId: hallId || "",
       date: date || "",
@@ -126,6 +123,11 @@ exports.listScreenings = asyncHandler(async (req, res) => {
     now,
     username: req.session.username,
   });
+}
+
+// List screenings with filtering, search, and "today" tab special handling
+exports.listScreenings = asyncHandler(async (req, res) => {
+  return renderScreeningsListPage(req, res);
 });
 
 // Show screening detail page
@@ -267,7 +269,6 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   const screeningStub = { _id: req.params.id };
 
   if (errors.length > 0) {
-    // If basic validation fails, re-render form with errors
     return renderForm(
       res,
       "screenings/form",
@@ -297,7 +298,6 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   });
 
   if (scheduleErrors.length > 0) {
-    // If schedule validation fails, re-render form with errors
     return renderForm(
       res,
       "screenings/form",
@@ -314,7 +314,6 @@ exports.updateScreening = asyncHandler(async (req, res) => {
   }
 
   await Screening.findByIdAndUpdate(req.params.id, {
-    // Update the screening
     movie: movieId,
     hall: hallId,
     startAt: startDate,
@@ -333,14 +332,29 @@ exports.updateScreening = asyncHandler(async (req, res) => {
 
 // Handle screening deletion
 exports.deleteScreening = asyncHandler(async (req, res) => {
-  const screening = await requireEntity(Screening, req.params.id, "Screening");
+  const screening = await requireEntity(Screening, req.params.id, "Screening", {
+    populate: ["movie", "hall"],
+  });
+  const movieTitle = screening.movie?.title || "Unknown Movie";
+  const hallName = screening.hall?.name || "Unknown Hall";
+
+  // Block deletion if screening is ongoing
+  const now = new Date();
+  const isOngoing = screening.startAt <= now && screening.endAt > now;
+  if (isOngoing) {
+    return renderScreeningsListPage(req, res, {
+      errors: ["Ongoing screenings cannot be deleted."],
+      status: 400,
+    });
+  }
+
   await Screening.findByIdAndDelete(screening._id);
   await appendAuditLog({
     req,
     entityType: ENTITY_TYPES.SCREENING,
     action: AUDIT_ACTIONS.CANCEL,
     entityId: screening._id,
-    summary: `Cancelled screening ${screening._id}`,
+    summary: `Cancelled screening for "${movieTitle}" in "${hallName}"`,
   });
   return res.redirect("/screenings");
 });
