@@ -1,0 +1,31 @@
+{
+  "name": "cinevillage",
+  "version": "1.0.0",
+  "description": "CineVillage is a server-side rendered (SSR) management system designed for cinema staff to manage halls, movie schedules, and screenings. The system prioritizes **data integrity** and strictly follows the **MVC architecture**.",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "check": "node scripts/check-setup.js",
+    "migrate:booking-seats": "node scripts/migrateBookingSeatStatuses.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "connect-mongo": "^6.0.0",
+    "csurf": "^1.11.0",
+    "dotenv": "^17.3.1",
+    "ejs": "^4.0.1",
+    "express": "^5.2.1",
+    "express-session": "^1.19.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.1.0",
+    "mongoose": "^9.2.3",
+    "multer": "^2.1.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchMovies } from "../../../api/fetchMovies";
+import MovieCard from "../components/MovieCard";
+import Loading from "../../../components/ui/Loading";
+import ErrorMessage from "../../../components/ui/ErrorMessage";
+import { MOVIE_STATUS } from "../../../config/constants";
+import "../styles/movie-list.css";
+
+const TABS = [
+  { id: "all", label: "All" },
+  { id: "now-showing", label: "Now showing" },
+  { id: "coming-soon", label: "Coming soon" },
+];
+
+function applyTabFilter(movies, selectedTab) {
+  if (selectedTab === "now-showing") {
+    return movies.filter((movie) => movie.status === MOVIE_STATUS.NOW_SHOWING);
+  }
+
+  if (selectedTab === "coming-soon") {
+    return movies.filter((movie) => movie.status === MOVIE_STATUS.COMING_SOON);
+  }
+
+  return movies;
+}
+
+export default function MovieList() {
+  const [movies, setMovies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [selectedTab, setSelectedTab] = useState("all");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [selectedGenres, setSelectedGenres] = useState([]);
+  const [selectedRatings, setSelectedRatings] = useState([]);
+  const filterRef = useRef(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+    fetchMovies()
+      .then((data) => {
+        if (isMounted) {
+          setMovies(Array.isArray(data.data) ? data.data : []);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setError(err.message || "Failed to load movies.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (!filterRef.current) {
+        return;
+      }
+
+      if (!filterRef.current.contains(event.target)) {
+        setIsFilterOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === "Escape") {
+        setIsFilterOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const genreOptions = useMemo(() => {
+    return [...new Set(movies.map((movie) => movie.genre).filter(Boolean))].sort();
+  }, [movies]);
+
+  const ratingOptions = useMemo(() => {
+    return [...new Set(movies.map((movie) => movie.rating).filter(Boolean))].sort();
+  }, [movies]);
+
+  const filteredMovies = useMemo(() => {
+    const byTab = applyTabFilter(movies, selectedTab);
+
+    return byTab.filter((movie) => {
+      const genrePass =
+        selectedGenres.length === 0 || selectedGenres.includes(movie.genre);
+      const ratingPass =
+        selectedRatings.length === 0 || selectedRatings.includes(movie.rating);
+      return genrePass && ratingPass;
+    });
+  }, [movies, selectedTab, selectedGenres, selectedRatings]);
+
+  function toggleValue(setter, currentValues, value) {
+    if (currentValues.includes(value)) {
+      setter(currentValues.filter((item) => item !== value));
+      return;
+    }
+    setter([...currentValues, value]);
+  }
+
+  if (loading) return <Loading />;
+  if (error) return <ErrorMessage message={error} />;
+  if (!movies.length) return <div className="empty">No movies found.</div>;
+
+  return (
+    <div className="movie-list-page">
+      <header className="movie-list-header">
+        <h1 className="movie-list-title">ALL FILMS</h1>
+        <span className="movie-list-title-line" />
+      </header>
+
+      <div className="movie-list-toolbar">
+        <nav className="movie-tabs" aria-label="Movie categories">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`movie-tab ${selectedTab === tab.id ? "is-active" : ""}`}
+              onClick={() => setSelectedTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="movie-filter" ref={filterRef}>
+          <button
+            type="button"
+            className="movie-filter__trigger"
+            onClick={() => setIsFilterOpen((open) => !open)}
+            aria-expanded={isFilterOpen}
+            aria-haspopup="dialog"
+          >
+            <span className="movie-filter__icon" aria-hidden>
+              ≡
+            </span>
+            Filter by
+          </button>
+
+          {isFilterOpen ? (
+            <section className="movie-filter__panel" role="dialog" aria-label="Filter movies">
+              <div className="movie-filter__group">
+                <p>Genre</p>
+                {genreOptions.map((genre) => (
+                  <label key={genre} className="movie-filter__check">
+                    <input
+                      type="checkbox"
+                      checked={selectedGenres.includes(genre)}
+                      onChange={() =>
+                        toggleValue(setSelectedGenres, selectedGenres, genre)
+                      }
+                    />
+                    <span>{genre}</span>
+                  </label>
+                ))}
+              </div>
+
+              <div className="movie-filter__group">
+                <p>Rating</p>
+                {ratingOptions.map((rating) => (
+                  <label key={rating} className="movie-filter__check">
+                    <input
+                      type="checkbox"
+                      checked={selectedRatings.includes(rating)}
+                      onChange={() =>
+                        toggleValue(setSelectedRatings, selectedRatings, rating)
+                      }
+                    />
+                    <span>{rating}</span>
+                  </label>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="movie-filter__clear"
+                onClick={() => {
+                  setSelectedGenres([]);
+                  setSelectedRatings([]);
+                }}
+              >
+                Clear filters
+              </button>
+            </section>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="movie-list-grid">
+        {filteredMovies.map((movie) => (
+          <MovieCard key={movie._id} movie={movie} />
+        ))}
+      </div>
+
+      {!filteredMovies.length ? (
+        <p className="empty">No movies matched your selected filters.</p>
+      ) : null}
+    </div>
+  );
+}

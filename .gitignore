@@ -1,8 +1,12 @@
 # Dependency directories
 node_modules/
+Server/node_modules/
+Client/node_modules/
 
 # Environment variables (Crucial for security)
 .env
+Server/.env
+Client/.env
 
 # Mac system files
 .DS_Store
@@ -16,5 +20,5 @@ yarn-error.log*
 coverage/
 
 # Uploaded files
-public/uploads/*
-!public/uploads/.gitkeep
+Server/public/uploads/*
+!Server/public/uploads/.gitkeep

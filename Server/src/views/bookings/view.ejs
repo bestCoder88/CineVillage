@@ -1,0 +1,60 @@
+<%- include("../partials/app-layout-start", {
+  title: "Booking Detail - CineVillage",
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/bookings.css"]
+}) %>
+
+<div class="page-header">
+  <h1>Booking Detail</h1>
+  <div class="header-actions">
+    <a href="/bookings" class="btn btn-secondary">Back to Bookings</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <div class="detail-grid">
+    <div class="detail-item">
+      <span class="detail-label">Booking ID</span>
+      <p><code><%= booking.bookingId %></code></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Customer</span>
+      <p><%= booking.customerName %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Customer Email</span>
+      <p><%= booking.customerEmail || "-" %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Movie</span>
+      <p><%= booking.movieTitle %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Screening Date/Time</span>
+      <p><%= booking.screeningDateTime ? new Date(booking.screeningDateTime).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" }) : "-" %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Hall</span>
+      <p><%= booking.hallName %><%= booking.hallType ? ` • ${booking.hallType}` : "" %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Seats</span>
+      <p><%= booking.seats.length > 0 ? booking.seats.join(", ") : "-" %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Total Paid</span>
+      <p>$<%= Number(booking.totalPaid || 0).toFixed(2) %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Status</span>
+      <p><%= String(booking.status || "-").toUpperCase() %></p>
+    </div>
+    <div class="detail-item">
+      <span class="detail-label">Booking Created At</span>
+      <p><%= booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" }) : "-" %></p>
+    </div>
+  </div>
+</div>
+
+<%- include("../partials/app-layout-end") %>

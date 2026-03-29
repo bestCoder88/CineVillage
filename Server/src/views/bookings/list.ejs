@@ -1,0 +1,124 @@
+<%- include("../partials/app-layout-start", {
+  title: "Bookings - CineVillage",
+  username: username,
+  includeFontAwesome: false,
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/bookings.css"]
+}) %>
+
+<div class="page-header">
+  <div>
+    <h1>Bookings</h1>
+    <p class="page-subtitle">Central booking records across all screenings</p>
+  </div>
+</div>
+
+<div class="summary-grid">
+  <div class="summary-card">
+    <p class="summary-label">Bookings</p>
+    <p class="summary-value"><%= summary.totalBookings %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Seats</p>
+    <p class="summary-value"><%= summary.totalSeats %></p>
+  </div>
+  <div class="summary-card">
+    <p class="summary-label">Total Paid</p>
+    <p class="summary-value">$<%= Number(summary.totalRevenue || 0).toFixed(2) %></p>
+  </div>
+</div>
+
+<div class="search-panel bookings-filter-panel">
+  <form method="GET" action="/bookings" class="bookings-filter-form">
+    <div class="filter-col">
+      <label for="customer-filter" class="filter-label">Customer Name</label>
+      <input id="customer-filter" type="search" name="customer" value="<%= filters.customerQuery %>" class="filter-input" placeholder="Search customer..." />
+    </div>
+
+    <div class="filter-col">
+      <label for="movie-filter" class="filter-label">Movie Title</label>
+      <input id="movie-filter" type="search" name="movie" value="<%= filters.movieQuery %>" class="filter-input" placeholder="Search movie..." />
+    </div>
+
+    <div class="filter-col">
+      <label for="date-filter" class="filter-label">Date</label>
+      <input id="date-filter" type="date" name="date" value="<%= filters.date %>" class="filter-input" />
+    </div>
+
+    <div class="filter-col">
+      <label for="screening-filter" class="filter-label">Screening</label>
+      <select id="screening-filter" name="screeningId" class="filter-input">
+        <option value="">All screenings</option>
+        <% screenings.forEach((screening) => { %>
+          <% const optionValue = String(screening._id); %>
+          <% const isSelected = String(filters.screeningId) === optionValue; %>
+          <option value="<%= optionValue %>" <%= isSelected ? "selected" : "" %>>
+            <%= screening.movie?.title || "Unknown Movie" %> •
+            <%= screening.hall?.name || "Unknown Hall" %> •
+            <%= new Date(screening.startAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="filter-col">
+      <label for="hall-filter" class="filter-label">Hall</label>
+      <select id="hall-filter" name="hallId" class="filter-input">
+        <option value="">All halls</option>
+        <% halls.forEach((hall) => { %>
+          <% const optionValue = String(hall._id); %>
+          <option value="<%= optionValue %>" <%= String(filters.hallId) === optionValue ? "selected" : "" %>>
+            <%= hall.name %>
+          </option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="bookings-filter-actions">
+      <button type="submit" class="btn">Apply Filters</button>
+      <a href="/bookings" class="btn btn-secondary">Clear</a>
+    </div>
+  </form>
+</div>
+
+<% if (!bookings || bookings.length === 0) { %>
+  <div class="empty-state">
+    <p>No bookings found for the selected filters.</p>
+  </div>
+<% } else { %>
+  <div class="table-scroll">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Booking ID</th>
+          <th>Customer Name</th>
+          <th>Movie</th>
+          <th>Screening Date/Time</th>
+          <th>Hall</th>
+          <th>Seats</th>
+          <th>Total Paid</th>
+          <th>Booking Created At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% bookings.forEach((booking) => { %>
+          <tr>
+            <td><code><%= booking.bookingId %></code></td>
+            <td><%= booking.customerName %></td>
+            <td><%= booking.movieTitle %></td>
+            <td><%= booking.screeningDateTime ? new Date(booking.screeningDateTime).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-" %></td>
+            <td><%= booking.hallName %></td>
+            <td><%= booking.seats.length > 0 ? booking.seats.join(", ") : "-" %></td>
+            <td>$<%= Number(booking.totalPaid || 0).toFixed(2) %></td>
+            <td><%= booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-" %></td>
+            <td class="action-buttons">
+              <a href="/bookings/<%= booking.bookingId %>/view" class="btn-icon btn-view" title="View booking">●</a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<%- include("../partials/app-layout-end") %>

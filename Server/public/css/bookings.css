@@ -1,0 +1,47 @@
+.page-subtitle {
+  margin: 0.35rem 0 0;
+  color: #6b7280;
+}
+
+.bookings-filter-panel {
+  margin-top: 1rem;
+}
+
+.bookings-filter-form {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.bookings-filter-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.admin-table code,
+.detail-item code {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+@media (max-width: 1220px) {
+  .bookings-filter-form {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .bookings-filter-form {
+    grid-template-columns: 1fr;
+  }
+
+  .bookings-filter-actions {
+    justify-content: flex-start;
+  }
+}

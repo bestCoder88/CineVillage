@@ -1,0 +1,14 @@
+:root {
+  --cv-bg-main: #001734;
+  --cv-bg-main-deep: #001128;
+  --cv-bg-header: #030303;
+  --cv-text-primary: #ffffff;
+  --cv-text-muted: #8ea2ba;
+  --cv-line: #2e425c;
+  --cv-action: #4f627f;
+  --cv-action-hover: #6a7f9f;
+  --cv-link: #b88b3e;
+
+  --font-display: "Oswald", "Arial Narrow", sans-serif;
+  --font-body: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
