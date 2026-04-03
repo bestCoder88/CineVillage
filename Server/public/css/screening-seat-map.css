@@ -1,0 +1,159 @@
+.seat-map-card {
+  margin-top: 1.25rem;
+}
+
+.seat-map-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.seat-map-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.seat-map-refresh {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.seat-map-metrics {
+  margin-top: 0.85rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.seat-map-metric {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  background: #f8fafc;
+}
+
+.seat-map-metric-label {
+  display: block;
+  color: #6b7280;
+  font-size: 0.8rem;
+  margin-bottom: 0.2rem;
+}
+
+.seat-map-screen {
+  margin-top: 1rem;
+  text-align: center;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: linear-gradient(180deg, #ffffff, #f1f5f9);
+  color: #334155;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.seat-map-grid {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.seat-map-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.seat-map-row-label {
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.seat-map-row-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 0.45rem;
+}
+
+.seat-tile {
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem;
+}
+
+.seat-tile-number {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.seat-tile-available {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.seat-tile-sold {
+  background: #fecaca;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.seat-tile-wheelchair {
+  box-shadow: inset 0 0 0 2px #1d4ed8;
+}
+
+.seat-tile-missing {
+  background: transparent;
+  border: 1px dashed #e5e7eb;
+}
+
+.seat-map-legend {
+  margin-top: 1rem;
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.seat-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #475569;
+  font-size: 0.85rem;
+}
+
+.seat-legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+  border: 1px solid transparent;
+}
+
+.seat-map-last-updated {
+  margin: 0.7rem 0 0;
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  .seat-map-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .seat-map-row {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .seat-map-row-seats {
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  }
+}

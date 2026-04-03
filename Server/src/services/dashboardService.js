@@ -1,7 +1,13 @@
 const Movie = require("../models/Movie");
 const Hall = require("../models/Hall");
 const Screening = require("../models/Screening");
-const { TIME, DEFAULT_HOURS, MOVIE_STATUS } = require("../config/constants");
+const { BookingSeat, BOOKING_SEAT_STATUS } = require("../models/BookingSeat");
+const {
+  TIME,
+  DEFAULT_HOURS,
+  MOVIE_STATUS,
+  SCREENING_STATUS,
+} = require("../config/constants");
 const {
   getOperationConfig,
   parseTimeToMinutes,
@@ -13,6 +19,102 @@ function formatTime(date) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatCurrency(amount) {
+  const numeric = Number(amount || 0);
+  return new Intl.NumberFormat("en-SG", {
+    style: "currency",
+    currency: "SGD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(numeric) ? numeric : 0);
+}
+
+function formatPercent(value, fractionDigits = 1) {
+  const numeric = Number(value || 0);
+  const safe = Number.isFinite(numeric) ? numeric : 0;
+  return `${safe.toFixed(fractionDigits)}%`;
+}
+
+async function getTodayBookingStats(startOfToday, endOfToday) {
+  const [result] = await BookingSeat.aggregate([
+    {
+      $match: {
+        status: BOOKING_SEAT_STATUS.SOLD,
+        createdAt: { $gte: startOfToday, $lte: endOfToday },
+      },
+    },
+    {
+      $lookup: {
+        from: "screenings",
+        localField: "screening",
+        foreignField: "_id",
+        as: "screeningDoc",
+      },
+    },
+    {
+      $unwind: {
+        path: "$screeningDoc",
+        preserveNullAndEmptyArrays: true,
+      },
+    },
+    {
+      $match: {
+        $or: [
+          { screeningDoc: null },
+          { "screeningDoc.status": { $ne: SCREENING_STATUS.CANCELLED } },
+        ],
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalTicketsSoldToday: { $sum: 1 },
+        totalRevenueToday: { $sum: "$price" },
+      },
+    },
+  ]);
+
+  return {
+    totalTicketsSoldToday: Number(result?.totalTicketsSoldToday || 0),
+    totalRevenueToday: Number(result?.totalRevenueToday || 0),
+  };
+}
+
+async function getTodayOccupancyStats(startOfToday, endOfToday) {
+  const todayScheduledShows = await Screening.find({
+    startAt: { $gte: startOfToday, $lte: endOfToday },
+    status: { $ne: SCREENING_STATUS.CANCELLED },
+  })
+    .select("_id hall")
+    .populate({
+      path: "hall",
+      select: "seatPlan",
+      populate: { path: "seatPlan", select: "totalSeats" },
+    })
+    .lean();
+
+  const totalCapacity = todayScheduledShows.reduce((sum, screening) => {
+    return sum + Number(screening?.hall?.seatPlan?.totalSeats || 0);
+  }, 0);
+
+  const screeningIds = todayScheduledShows.map((show) => show._id);
+  const ticketsSold = screeningIds.length
+    ? await BookingSeat.countDocuments({
+        screening: { $in: screeningIds },
+        status: BOOKING_SEAT_STATUS.SOLD,
+      })
+    : 0;
+
+  const occupancyPercent =
+    totalCapacity > 0 ? (ticketsSold / totalCapacity) * 100 : 0;
+
+  return {
+    ticketsSoldForScheduledShows: Number(ticketsSold || 0),
+    totalCapacityForScheduledShows: Number(totalCapacity || 0),
+    occupancyPercent,
+  };
 }
 
 function getTodayOperatingWindow(startOfDay, weeklyHours) {
@@ -267,6 +369,9 @@ function buildUpcomingList({ upcomingScreenings, now }) {
   return upcomingScreenings.map((screening) => {
     const isOngoing = screening.startAt <= now && screening.endAt > now;
     const isStartingSoon = !isOngoing && screening.startAt <= thirtyMinsFromNow;
+    const soldSeatsCount = Number(screening.soldSeatsCount || 0);
+    const totalSeats = Number(screening.hall?.seatPlan?.totalSeats || 0);
+    const soldPercentage = totalSeats > 0 ? (soldSeatsCount / totalSeats) * 100 : 0;
 
     return {
       id: screening._id,
@@ -274,6 +379,9 @@ function buildUpcomingList({ upcomingScreenings, now }) {
       movieTitle: screening.movie.title,
       hallName: screening.hall.name,
       duration: screening.movie.durationMins,
+      soldSeatsCount,
+      totalSeats,
+      soldPercentage,
       status: isOngoing ? "Ongoing" : "Scheduled",
       highlight: isStartingSoon,
     };
@@ -403,7 +511,14 @@ async function buildDashboardData(now = new Date()) {
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
 
-  const [activeMoviesCount, hallsData, todayScreeningsCount, operationConfig] =
+  const [
+    activeMoviesCount,
+    hallsData,
+    todayScreeningsCount,
+    operationConfig,
+    bookingStats,
+    todayOccupancyStats,
+  ] =
     await Promise.all([
       Movie.countDocuments({ status: { $ne: MOVIE_STATUS.ARCHIVED } }),
       Hall.find().populate("seatPlan", "name").lean(),
@@ -412,6 +527,8 @@ async function buildDashboardData(now = new Date()) {
         endAt: { $gte: startOfToday },
       }),
       getOperationConfig(),
+      getTodayBookingStats(startOfToday, endOfToday),
+      getTodayOccupancyStats(startOfToday, endOfToday),
     ]);
 
   const todayOperatingWindow = getTodayOperatingWindow(
@@ -429,6 +546,11 @@ async function buildDashboardData(now = new Date()) {
     totalScreeningsToday: todayScreeningsCount,
     activeHalls,
     hallsUnderMaintenance: maintenanceHalls,
+    totalTicketsSoldToday: bookingStats.totalTicketsSoldToday,
+    totalRevenueToday: bookingStats.totalRevenueToday,
+    occupancyPercentToday: todayOccupancyStats.occupancyPercent,
+    occupancyTicketsSold: todayOccupancyStats.ticketsSoldForScheduledShows,
+    occupancyTotalCapacity: todayOccupancyStats.totalCapacityForScheduledShows,
   };
 
   const todayScreenings = await Screening.find({
@@ -450,12 +572,44 @@ async function buildDashboardData(now = new Date()) {
   const upcomingScreenings = await Screening.find({
     endAt: { $gt: now },
     startAt: { $lte: endOfToday },
+    status: { $ne: SCREENING_STATUS.CANCELLED },
   })
     .populate("movie", "title durationMins")
-    .populate("hall", "name")
+    .populate({
+      path: "hall",
+      select: "name seatPlan",
+      populate: { path: "seatPlan", select: "totalSeats" },
+    })
     .sort({ startAt: 1 })
     .lean();
-  const upcomingList = buildUpcomingList({ upcomingScreenings, now });
+
+  const upcomingIds = upcomingScreenings.map((screening) => screening._id);
+  const soldGrouped = upcomingIds.length
+    ? await BookingSeat.aggregate([
+        {
+          $match: {
+            screening: { $in: upcomingIds },
+            status: BOOKING_SEAT_STATUS.SOLD,
+          },
+        },
+        {
+          $group: {
+            _id: "$screening",
+            soldSeatsCount: { $sum: 1 },
+          },
+        },
+      ])
+    : [];
+
+  const soldByScreeningId = new Map(
+    soldGrouped.map((row) => [String(row._id), Number(row.soldSeatsCount || 0)]),
+  );
+
+  const upcomingWithSales = upcomingScreenings.map((screening) => ({
+    ...screening,
+    soldSeatsCount: soldByScreeningId.get(String(screening._id)) || 0,
+  }));
+  const upcomingList = buildUpcomingList({ upcomingScreenings: upcomingWithSales, now });
 
   const [
     futureScreenings,
@@ -495,10 +649,14 @@ async function buildDashboardData(now = new Date()) {
     alerts,
     now,
     formatTime,
+    formatCurrency,
+    formatPercent,
   };
 }
 
 module.exports = {
   buildDashboardData,
   formatTime,
+  formatCurrency,
+  formatPercent,
 };

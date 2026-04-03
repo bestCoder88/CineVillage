@@ -1,4 +1,5 @@
 const Screening = require("../../models/Screening");
+const { BookingSeat } = require("../../models/BookingSeat");
 const {
   MOVIE_STATUS,
   AUDIT_ACTIONS,
@@ -19,7 +20,52 @@ const {
   getMaintenanceScreenings,
   getScreeningsWithFilters,
   enrichScreeningsForDisplay,
+  buildSeatLayoutSnapshot,
+  buildSeatStatuses,
+  hasSoldSeatsForScreening,
+  countSoldSeatsForScreening,
+  appendSoldSeatCounts,
+  cancelScreeningWithReason,
+  SCREENING_STATUS,
 } = require("../../services/screeningService");
+const {
+  getActivePendingSeatNumbers,
+} = require("../../services/seatReservationService");
+
+async function buildScreeningSeatState(screeningId) {
+  const screening = await requireEntity(Screening, screeningId, "Screening", {
+    populate: [
+      {
+        path: "movie",
+        select: "title genre rating durationMins posterImage description",
+      },
+      {
+        path: "hall",
+        select: "name hallType seatPlan",
+        populate: { path: "seatPlan", select: "seatRows" },
+      },
+    ],
+  });
+
+  const seatRows = screening.hall?.seatPlan?.seatRows || [];
+  const soldSeatNumbers = await BookingSeat.findSoldSeatNumbersByScreening(
+    screening._id,
+  );
+  const pendingSeatNumbers = getActivePendingSeatNumbers(screening);
+  const unavailableSeatNumbers = [
+    ...new Set([...soldSeatNumbers, ...pendingSeatNumbers]),
+  ];
+  const seatLayout = buildSeatLayoutSnapshot(seatRows);
+  const seats = buildSeatStatuses(seatRows, unavailableSeatNumbers);
+
+  return {
+    screening,
+    seatLayout,
+    seats,
+    soldCount: seats.filter((seat) => seat.status === "sold").length,
+    availableCount: seats.filter((seat) => seat.status === "available").length,
+  };
+}
 
 function buildFormState({
   screening = null,
@@ -89,7 +135,11 @@ async function renderScreeningsListPage(
     now,
   });
 
-  const enrichedScreenings = enrichScreeningsForDisplay(screenings, now);
+  const screeningsWithSoldCounts = await appendSoldSeatCounts(screenings);
+  const enrichedScreenings = enrichScreeningsForDisplay(
+    screeningsWithSoldCounts,
+    now,
+  );
   const todayOverview = await getTodayOverview(validHallId, now);
   const { maintenanceScreenings, halls } = await getMaintenanceScreenings(now);
 
@@ -132,13 +182,31 @@ exports.listScreenings = asyncHandler(async (req, res) => {
 
 // Show screening detail page
 exports.viewScreening = asyncHandler(async (req, res) => {
-  const screening = await requireEntity(Screening, req.params.id, "Screening", {
-    populate: ["movie", "hall"],
-  });
+  const seatState = await buildScreeningSeatState(req.params.id);
 
   return res.render("screenings/view", {
-    screening,
+    screening: seatState.screening,
+    seatLayout: seatState.seatLayout,
+    seats: seatState.seats,
+    soldCount: seatState.soldCount,
+    availableCount: seatState.availableCount,
     username: req.session.username,
+  });
+});
+
+exports.getScreeningSeatStatuses = asyncHandler(async (req, res) => {
+  const seatState = await buildScreeningSeatState(req.params.id);
+
+  return res.json({
+    message: "Seat statuses fetched successfully.",
+    data: {
+      screeningId: String(seatState.screening._id),
+      seatLayout: seatState.seatLayout,
+      seats: seatState.seats,
+      soldCount: seatState.soldCount,
+      availableCount: seatState.availableCount,
+      refreshedAt: new Date().toISOString(),
+    },
   });
 });
 
@@ -235,6 +303,21 @@ exports.createScreening = asyncHandler(async (req, res) => {
 // Show edit form for a screening
 exports.editForm = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening");
+  if (screening.status === SCREENING_STATUS.CANCELLED) {
+    return renderScreeningsListPage(req, res, {
+      errors: ["Cancelled screenings cannot be edited."],
+      status: 400,
+    });
+  }
+  const hasSoldSeats = await hasSoldSeatsForScreening(screening._id);
+  if (hasSoldSeats) {
+    return renderScreeningsListPage(req, res, {
+      errors: [
+        "This screening cannot be edited because one or more seats are already booked.",
+      ],
+      status: 400,
+    });
+  }
   const { movies, halls } = await loadMoviesAndHalls();
 
   return renderForm(
@@ -257,6 +340,21 @@ exports.editForm = asyncHandler(async (req, res) => {
 // Handle edit screening form submission
 exports.updateScreening = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening");
+  if (screening.status === SCREENING_STATUS.CANCELLED) {
+    return renderScreeningsListPage(req, res, {
+      errors: ["Cancelled screenings cannot be edited."],
+      status: 400,
+    });
+  }
+  const hasSoldSeats = await hasSoldSeatsForScreening(screening._id);
+  if (hasSoldSeats) {
+    return renderScreeningsListPage(req, res, {
+      errors: [
+        "This screening cannot be edited because one or more seats are already booked.",
+      ],
+      status: 400,
+    });
+  }
 
   const { errors, formData } = validateScreeningInput(req.body, {
     isValidObjectId,
@@ -337,8 +435,50 @@ exports.deleteScreening = asyncHandler(async (req, res) => {
   });
   const movieTitle = screening.movie?.title || "Unknown Movie";
   const hallName = screening.hall?.name || "Unknown Hall";
+  const soldSeatsCount = await countSoldSeatsForScreening(screening._id);
 
-  // Block deletion if screening is ongoing
+  if (soldSeatsCount > 0) {
+    const cancellationReason = String(req.body?.cancellationReason || "").trim();
+    const action = String(req.body?.action || "").trim();
+
+    if (action !== "cancel-screening" || cancellationReason.length === 0) {
+      return renderScreeningsListPage(req, res, {
+        errors: [
+          `${soldSeatsCount} seats have already been sold for this screening. Please provide a cancellation reason.`,
+        ],
+        status: 400,
+      });
+    }
+
+    if (cancellationReason.length > 300) {
+      return renderScreeningsListPage(req, res, {
+        errors: ["Cancellation reason must be 300 characters or fewer."],
+        status: 400,
+      });
+    }
+
+    const cancelled = await cancelScreeningWithReason(
+      screening._id,
+      cancellationReason,
+    );
+
+    await appendAuditLog({
+      req,
+      entityType: ENTITY_TYPES.SCREENING,
+      action: AUDIT_ACTIONS.CANCEL,
+      entityId: screening._id,
+      summary: `Cancelled screening for "${movieTitle}" in "${hallName}". Reason: ${cancellationReason.slice(0, 160)}`,
+    });
+
+    if (!cancelled) {
+      await requireEntity(Screening, req.params.id, "Screening");
+    }
+
+    return res.redirect("/screenings");
+  }
+
+  // Only allow hard-delete when no sold seats.
+  // Keep previous ongoing-protection for hard deletes.
   const now = new Date();
   const isOngoing = screening.startAt <= now && screening.endAt > now;
   if (isOngoing) {
@@ -348,13 +488,20 @@ exports.deleteScreening = asyncHandler(async (req, res) => {
     });
   }
 
+  if (screening.status === SCREENING_STATUS.CANCELLED) {
+    return renderScreeningsListPage(req, res, {
+      errors: ["Cancelled screenings cannot be hard-deleted."],
+      status: 400,
+    });
+  }
+
   await Screening.findByIdAndDelete(screening._id);
   await appendAuditLog({
     req,
     entityType: ENTITY_TYPES.SCREENING,
-    action: AUDIT_ACTIONS.CANCEL,
+    action: AUDIT_ACTIONS.DELETE,
     entityId: screening._id,
-    summary: `Cancelled screening for "${movieTitle}" in "${hallName}"`,
+    summary: `Deleted screening for "${movieTitle}" in "${hallName}"`,
   });
   return res.redirect("/screenings");
 });

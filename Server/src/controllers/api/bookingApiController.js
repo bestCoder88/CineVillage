@@ -7,15 +7,27 @@ const {
 } = require("../../models/BookingSeat");
 const { asyncHandler } = require("../../utils/controllerHelpers");
 const { getPriceByHallType } = require("../../services/screeningService");
+const { SCREENING_STATUS } = require("../../config/constants");
 const {
   getCustomerBookingHistory,
   filterCustomerBookingHistoryByTab,
 } = require("../../services/bookingService");
+const {
+  claimSeatsAtomically,
+  releaseSeatReservation,
+  finalizeSeatReservation,
+  normalizeSeatNumbers: normalizeReservationSeats,
+} = require("../../services/seatReservationService");
 
 function normalizeSeatNumber(value) {
   return String(value || "").trim().toUpperCase();
 }
 
+function normalizeContactField(value) {
+  return String(value || "").trim();
+}
+
+// normalise seat number
 function normalizeSeatNumbers(inputSeatNumbers) {
   if (!Array.isArray(inputSeatNumbers)) {
     return { seatNumbers: [], hasDuplicates: false };
@@ -49,6 +61,9 @@ function buildBookingGroupQuery(representativeSeat) {
 
 exports.createBooking = asyncHandler(async (req, res) => {
   const screeningId = String(req.body?.screeningId || "").trim();
+  const fullName = normalizeContactField(req.body?.fullName);
+  const mobile = normalizeContactField(req.body?.mobile);
+  const email = normalizeContactField(req.body?.email).toLowerCase();
   const { seatNumbers, hasDuplicates } = normalizeSeatNumbers(
     req.body?.seatNumbers,
   );
@@ -60,7 +75,7 @@ exports.createBooking = asyncHandler(async (req, res) => {
       message: "Valid screeningId is required.",
     });
   }
-
+ // reject duplicate seat numbers in the request
   if (hasDuplicates) {
     return fail(res, {
       status: 400,
@@ -77,6 +92,33 @@ exports.createBooking = asyncHandler(async (req, res) => {
     });
   }
 
+  if (!fullName) {
+    return fail(res, {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Full name is required.",
+    });
+  }
+
+  if (!mobile) {
+    return fail(res, {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Mobile number is required.",
+    });
+  }
+
+  if (!email || !email.includes("@")) {
+    return fail(res, {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Valid email is required.",
+    });
+  }
+
+  let reservationToken = null;
+  const normalizedSeatNumbers = normalizeReservationSeats(seatNumbers);
+
   try {
     const screening = await Screening.findById(screeningId).populate(
       "hall",
@@ -91,7 +133,15 @@ exports.createBooking = asyncHandler(async (req, res) => {
       });
     }
 
-    const price = getPriceByHallType(screening.hall?.hallType);
+    if (screening.status === SCREENING_STATUS.CANCELLED) {
+      return fail(res, {
+        status: 409,
+        code: "SCREENING_CANCELLED",
+        message: "This screening has been cancelled.",
+      });
+    }
+
+    const price = await getPriceByHallType(screening.hall?.hallType);
     const customerId = req.apiCustomer?.id;
     if (!customerId) {
       return fail(res, {
@@ -101,16 +151,55 @@ exports.createBooking = asyncHandler(async (req, res) => {
       });
     }
 
-    const docs = seatNumbers.map((seatNumber) => ({
+    const hasExistingSoldSeat = await BookingSeat.exists({
+      screening: screening._id,
+      status: BOOKING_SEAT_STATUS.SOLD,
+      seatNumber: { $in: normalizedSeatNumbers },
+    });
+
+    if (hasExistingSoldSeat) {
+      return fail(res, {
+        status: 409,
+        code: "SEAT_CONFLICT",
+        message: "One or more selected seats are no longer available.",
+      });
+    }
+
+    const reservation = await claimSeatsAtomically({
+      screeningId: screening._id,
+      seatNumbers: normalizedSeatNumbers,
+      customerId,
+    });
+
+    if (!reservation.claimed) {
+      return fail(res, {
+        status: 409,
+        code: "SEAT_CONFLICT",
+        message: "One or more selected seats are no longer available.",
+      });
+    }
+
+    reservationToken = reservation.token;
+
+    const docs = normalizedSeatNumbers.map((seatNumber) => ({
       screening: screening._id,
       customer: customerId,
       seatNumber,
       status: BOOKING_SEAT_STATUS.SOLD,
       price,
+      contactName: fullName,
+      contactMobile: mobile,
+      contactEmail: email,
     }));
 
     const insertedSeats = await BookingSeat.insertMany(docs, {
       ordered: true,
+    });
+
+    await finalizeSeatReservation({
+      screeningId: screening._id,
+      token: reservationToken,
+      seatNumbers: normalizedSeatNumbers,
     });
 
     return success(res, {
@@ -128,6 +217,17 @@ exports.createBooking = asyncHandler(async (req, res) => {
       },
     });
   } catch (error) {
+    if (reservationToken) {
+      try {
+        await releaseSeatReservation({
+          screeningId,
+          token: reservationToken,
+        });
+      } catch (releaseError) {
+        console.error("Failed to release seat reservation:", releaseError);
+      }
+    }
+
     const writeErrors = Array.isArray(error?.writeErrors) ? error.writeErrors : [];
     const hasDuplicateWriteError = writeErrors.some(
       (entry) => entry?.code === 11000,
@@ -275,12 +375,3 @@ exports.getBookingById = asyncHandler(async (req, res) => {
     },
   });
 });
-
-exports.updateBooking = (req, res) => {
-  return fail(res, {
-    status: 501,
-    code: "NOT_IMPLEMENTED",
-    message:
-      "Stub route: PATCH /api/bookings/:id is not implemented yet. Use this endpoint for state updates (for example cancel booking).",
-  });
-};

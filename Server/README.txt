@@ -1,45 +1,37 @@
 # Viviana Wijaya
 # A0300063B
 
-# CineVillage Admin Portal
-## Additional Features Implemented
 
-# Operations Settings
-- Operating hour and day configuration
-- Protection against configuration changes that would conflict with existing screenings
+## Additional Features Implemented (Customer App)
 
-# Audit Log
-- Immutable action history for CRUD operations
-- Records the user, entity type (hall/movie/etc), action performed, and timestamp
+# Transaction Limit
+- Enforced max seats per transaction (10 seats)
 
-# Dashboard
-- Hall operations view (availability windows, next available slot)
-- Upcoming screenings list
-- Operational alerts (maintenance conflicts, overlapping screenings, outside operating hours, missing assignments)
+# Booking Experience
+- Structured multi-step booking flow (Seats -> Payment -> Confirmation)
+- Printable booking confirmation / e-ticket page
 
-# Movie Management
-- Lifecycle controls for movies (active, archived)
-- Prevent deletion or archival when future screenings exist
-- Prevent duration changes that would invalidate scheduled screenings
+# Notifications
+- Cancelled-screening notice is shown to affected customers upon login
 
-# Hall Management
-- Hall configuration including seating layout and maintenance status
-- Automatic safeguards preventing scheduling in halls under maintenance
-- Prevent deletion when screenings exist
+## Additional Features Implemented (Admin Portal)
 
-# Seat Plan Management
+# Operations & Monitoring
+- Ticket pricing configurable by hall type
+- Dashboard auto-refreshes every 15 seconds and includes occupancy % and sold-percentage metrics
+
+# Configuration & Security
+- Configurable operating day and hour 
+- Set ticket price based on hall type
+- Audit log module to record all CRUD (Create, Read, Update, Delete) actions.
+
+# Management Tools
 - Reusable seat plan configurations that can be assigned to multiple halls
 - Prevent deletion when seat plan is assigned to halls
-
-# Screening Management
-- Conflict detection (no overlapping screenings in the same hall)
-- Prevent scheduling in the past
-- Prevent scheduling archived movies/new screenings in halls under maintenance
-- Enforce screening within configured operating hours
+- Refunded transaction (due to cancelled screenings) are reflected in booking module and dashboard
 
 
-
-### Main Runtime Flow
+### Main Runtime Flow (Server / EJS)
 
 1. `src/server.js` loads config and connects to MongoDB.
 2. `src/app.js` configures middleware and mounts routes.
@@ -47,15 +39,15 @@
 4. Controllers call services/models, then render EJS views.
 5. Sessions are persisted in MongoDB via `connect-mongo`.
 
-## Tech Stack
+### Main Runtime Flow (React App)
 
-- Node.js (CommonJS)
-- Express 5
-- EJS templates
-- MongoDB + Mongoose
-- Session auth: `express-session`, `connect-mongo`
-- File upload: `multer`
-- Password hashing: `bcrypt`
+1. `Client/src/app/main.jsx` mounts the app and wraps providers.
+2. Router (`Client/src/app/router.jsx`) controls public/protected pages.
+3. `AuthContext` stores JWT token + customer profile and injects auth state.
+4. Feature pages call API modules (`Client/src/api/*`) through shared `httpClient`.
+5. Booking flow runs in 3 steps: Seats -> Payment -> Confirmation.
+6. For booking safety, checkout re-fetches latest seat map before submit and handles conflicts with user-friendly errors.
+
 
 ## Database Details
 
@@ -84,30 +76,41 @@
 - `auditlogs`
 - `timestamp`, `username`, `entityType`, `action`, `summary`, `entityId`
 
-### Relationship Summary
+- `customers`
+- `username` (unique), `email` (unique), hashed `password`, `phoneNumber`, `isActive`, `lastLoginAt`
 
-- One `SeatPlan` can be assigned to many `Halls`
-- One `Movie` can have many `Screenings`
-- One `Hall` can have many `Screenings`
-- `Operations` is a singleton-style config document
-- Business logic prevents deleting entities when references are still in active use
+- `bookingseats`
+- Seat-level booking records for React/API flow
+- `screening` (ObjectId -> `Screening`), `customer` (ObjectId -> `Customer`), `seatNumber`, `status`, `price`, contact fields, `createdAt`
+
 
 ## Environment Variables
 
-Create a `.env` file in the project root.
+Create these env files:
+
+1. `Server/.env` (copy from `Server/.env.example`)
 
 ```env
 PORT=3000
 MONGODB_URI=mongodb://127.0.0.1:27017
 MONGODB_DB=cinevillage
-SESSION_SECRET=replace-with-a-random-secret
+CLIENT_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+SESSION_SECRET=replace-with-a-long-random-secret
+JWT_SECRET=replace-with-a-different-long-random-secret
+```
+
+2. `Client/.env`
+
+```env
+VITE_API_BASE_URL=http://localhost:3000
 ```
 
 ## Local Development Setup
 
-1. Install dependencies:
+1. Install Server dependencies:
 
 ```bash
+cd Server
 npm install
 ```
 
@@ -117,7 +120,7 @@ npm install
 docker compose up -d
 ```
 
-3. (Optional) verify setup:
+3. (Optional) verify Server setup:
 
 ```bash
 npm run check
@@ -129,24 +132,35 @@ npm run check
 node scripts/seedUser.js
 ```
 
-5. Start the app:
+5. Start Server app:
 
 ```bash
 npm run dev
 ```
 
-6. Open:
-
-`http://localhost:3000`
-
-## Test Login (No Sign-Up Flow)
-
-- The system does not include user registration/sign-up.
-- Use the seeded admin account for testing:
-  - Username: `admin`
-  - Password: `123456`
-- If the account does not exist yet, run:
+6. Install Client dependencies (new terminal):
 
 ```bash
-node scripts/seedUser.js
+cd Client
+npm install
 ```
+
+7. Start Client app:
+
+```bash
+npm run dev
+```
+
+8. Open:
+- Admin EJS Portal: `http://localhost:3000`
+- Customer React App: `http://localhost:5173`
+
+## Test Login
+
+- Admin EJS login:
+  - Username: `admin`
+  - Password: `123456`
+  - If missing, run `cd Server && node scripts/seedUser.js`
+
+- Customer React app:
+  - You can sign up from `/signup` in the React app, or log in with an existing customer account.

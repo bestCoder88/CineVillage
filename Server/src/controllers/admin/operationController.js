@@ -5,7 +5,9 @@ const {
   getOperationConfig,
   saveOperationWeeklyHours,
   parseWeeklyHoursInput,
+  parseTicketPricingInput,
   mapWeeklyHoursForView,
+  normalizeTicketPricing,
   validateOperatingHoursChange,
 } = require("../../services/operationsService");
 
@@ -13,7 +15,7 @@ exports.showOperations = asyncHandler(async (req, res) => {
   const config = await getOperationConfig();
   const successMessage =
     req.query && req.query.saved === "1"
-      ? "Operating hours updated successfully."
+      ? "Operations settings updated successfully."
       : "";
 
   return renderForm(
@@ -24,6 +26,7 @@ exports.showOperations = asyncHandler(async (req, res) => {
       errors: [],
       successMessage,
       weeklyHours: mapWeeklyHoursForView(config.weeklyHours),
+      ticketPricing: normalizeTicketPricing(config.ticketPricing),
       conflictingScreenings: [],
     },
     200,
@@ -31,7 +34,13 @@ exports.showOperations = asyncHandler(async (req, res) => {
 });
 
 exports.updateOperations = asyncHandler(async (req, res) => {
-  const { errors, weeklyHours } = parseWeeklyHoursInput(req.body);
+  const { errors: weeklyHoursErrors, weeklyHours } = parseWeeklyHoursInput(
+    req.body,
+  );
+  const { errors: ticketPricingErrors, ticketPricing } = parseTicketPricingInput(
+    req.body,
+  );
+  const errors = [...weeklyHoursErrors, ...ticketPricingErrors];
 
   if (errors.length > 0) {
     return renderForm(
@@ -42,6 +51,7 @@ exports.updateOperations = asyncHandler(async (req, res) => {
         errors,
         successMessage: "",
         weeklyHours: mapWeeklyHoursForView(weeklyHours),
+        ticketPricing: normalizeTicketPricing(ticketPricing),
       },
       400,
     );
@@ -79,18 +89,19 @@ exports.updateOperations = asyncHandler(async (req, res) => {
         errors: conflictErrors,
         successMessage: "",
         weeklyHours: mapWeeklyHoursForView(weeklyHours),
+        ticketPricing: normalizeTicketPricing(ticketPricing),
         conflictingScreenings,
       },
       400,
     );
   }
 
-  await saveOperationWeeklyHours(weeklyHours);
+  await saveOperationWeeklyHours(weeklyHours, ticketPricing);
   await appendAuditLog({
     req,
     entityType: ENTITY_TYPES.OPERATIONS,
     action: AUDIT_ACTIONS.UPDATE,
-    summary: "Updated weekly operating hours",
+    summary: "Updated weekly operating hours and ticket pricing",
   });
   return res.redirect("/operations?saved=1");
 });

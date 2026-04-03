@@ -4,6 +4,7 @@ import { fetchScreeningSeats } from "../../../api/fetchScreenings";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { formatDateTime } from "../../../lib/date";
+import { MAX_SEATS_PER_BOOKING } from "../../../config/constants";
 import "../styles/seat-selection.css";
 
 function isValidId(value) {
@@ -16,6 +17,7 @@ export default function BookingSeatsPage() {
   const [selectedSeats, setSelectedSeats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [seatLimitError, setSeatLimitError] = useState("");
 
   const screening = payload?.screening || null;
   const seatLayout = payload?.seatLayout || { rows: [], seatsPerRow: 0 };
@@ -69,11 +71,22 @@ export default function BookingSeatsPage() {
     const seatInfo = seatMap.get(seatNumber);
     if (!seatInfo || seatInfo.status === "sold") return;
 
-    setSelectedSeats((prev) =>
-      prev.includes(seatNumber)
-        ? prev.filter((seat) => seat !== seatNumber)
-        : [...prev, seatNumber],
-    );
+    setSelectedSeats((prev) => {
+      if (prev.includes(seatNumber)) {
+        setSeatLimitError("");
+        return prev.filter((seat) => seat !== seatNumber);
+      }
+
+      if (prev.length >= MAX_SEATS_PER_BOOKING) {
+        setSeatLimitError(
+          `You can book a maximum of ${MAX_SEATS_PER_BOOKING} seats per transaction.`,
+        );
+        return prev;
+      }
+
+      setSeatLimitError("");
+      return [...prev, seatNumber];
+    });
   }
 
   if (loading) return <Loading />;
@@ -228,6 +241,12 @@ export default function BookingSeatsPage() {
               <span className="label">Total</span>
               <div className="price">${totalPrice.toFixed(2)}</div>
             </div>
+            <p className="booking-panel-note">
+              Max {MAX_SEATS_PER_BOOKING} seats per booking.
+            </p>
+            {seatLimitError ? (
+              <p className="booking-panel-error">{seatLimitError}</p>
+            ) : null}
 
           
 

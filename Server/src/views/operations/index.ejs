@@ -95,8 +95,51 @@
       </table>
     </div>
 
+    <div class="operations-card operations-pricing-card">
+      <h2 class="operations-section-title">Ticket Pricing</h2>
+     
+      <div class="operations-pricing-grid">
+        <div class="form-group">
+          <label for="ticketPriceStandard">Standard Price</label>
+          <input
+            type="number"
+            id="ticketPriceStandard"
+            name="ticketPriceStandard"
+            min="0"
+            step="0.01"
+            value="<%= ticketPricing.standard %>"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="ticketPriceIMAX">IMAX Price</label>
+          <input
+            type="number"
+            id="ticketPriceIMAX"
+            name="ticketPriceIMAX"
+            min="0"
+            step="0.01"
+            value="<%= ticketPricing.imax %>"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label for="ticketPricePremium">Premium Price</label>
+          <input
+            type="number"
+            id="ticketPricePremium"
+            name="ticketPricePremium"
+            min="0"
+            step="0.01"
+            value="<%= ticketPricing.premium %>"
+            required
+          />
+        </div>
+      </div>
+    </div>
+
     <div class="form-actions">
-      <button type="submit" class="btn">Save Operating Hours</button>
+      <button type="submit" class="btn">Save Operations Settings</button>
     </div>
   </form>
 </div>

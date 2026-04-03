@@ -1,7 +1,7 @@
 
 const BASE_URL = "http://localhost:3000"; // change if your backend runs elsewhere
-const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OWM1NDM2ZDZjM2U0ZmUwM2Q1ODAwMmYiLCJ1c2VybmFtZSI6ImN1c3RvbWVyIiwiZW1haWwiOiJjdXN0b21lckBnbWFpbC5jb20iLCJpYXQiOjE3NzQ2NjkwMTEsImV4cCI6MTc3NTI3MzgxMX0.LTo-e7GrWdg5N5Qrd72QdnaugpWJfLjafM94cdqotCg";
-const SCREENING_ID = "69c747ee0f75b8f62d23eaf9";
+const TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OWNlMDdhYTQ0OGVmYmJlNTNkODc0NzIiLCJ1c2VybmFtZSI6ImplcnJ5IiwiZW1haWwiOiJqZXJyeUBnbWFpbC5jb20iLCJpYXQiOjE3NzUxOTU4MTEsImV4cCI6MTc3NTgwMDYxMX0.2FRm-WnS4HoAtWQO1nMvhBrvQlzQa9cR_qbxQZ0MD-0";
+const SCREENING_ID = "69cf5dbe4544fdb640202e55";
 
 /**
  * test-race-condition.js
@@ -53,8 +53,24 @@ const TEST_SEATS = {
   NON_OVERLAP_MULTI_B: ["C1", "C2"],
 
   DUPLICATE_INSIDE_REQUEST: ["H1", "H1"],
+  
+  // Deterministic partial-write probe:
+  // 1) Prebook PROBE_CONFLICT_SEAT
+  // 2) Send [PROBE_FREE_SEAT, PROBE_CONFLICT_SEAT]
+  // Expected on non-transaction flow:
+  // - API returns 409
+  // - PROBE_FREE_SEAT can still be inserted as sold
+  // ideal case: Request [F1, F2] should fail with 409 (because F2 already sold).
+  // F2 stays sold (from prebook), F1 stays available
+  PROBE_FREE_SEAT: "F1",
+  PROBE_CONFLICT_SEAT: "F2",
 
+};
 
+const CONTACT = {
+  fullName: "Race Test Customer",
+  mobile: "+65 9000 0000",
+  email: "race-test@example.com",
 };
 
 function validateConfig() {
@@ -71,7 +87,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
+/** 
  * Sends one booking request to POST /api/bookings
  */
 async function createBookingRequest(seatNumbers, label) {
@@ -87,6 +103,9 @@ async function createBookingRequest(seatNumbers, label) {
       body: JSON.stringify({
         screeningId: SCREENING_ID,
         seatNumbers,
+        fullName: CONTACT.fullName,
+        mobile: CONTACT.mobile,
+        email: CONTACT.email,
       }),
     });
 
@@ -117,6 +136,37 @@ async function createBookingRequest(seatNumbers, label) {
   }
 }
 
+async function fetchSeatStatuses() {
+  const response = await fetch(`${BASE_URL}/api/screenings/${SCREENING_ID}/seats`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+    },
+  });
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch seat statuses: HTTP ${response.status} ${payload?.error?.message || ""}`.trim(),
+    );
+  }
+
+  const seats = Array.isArray(payload?.data?.seats) ? payload.data.seats : [];
+  return new Map(
+    seats.map((seat) => [String(seat?.seatNumber || "").toUpperCase(), seat?.status]),
+  );
+}
+
+function isSeatSold(seatMap, seatNumber) {
+  return seatMap.get(String(seatNumber || "").toUpperCase()) === "sold";
+}
+
 /**
  * Pretty-print a single result
  */
@@ -137,7 +187,7 @@ function printResult(result) {
   }
 }
 
-/**
+/** 
  * Run two booking requests concurrently
  */
 async function runConcurrentTest(testTitle, seatsA, seatsB) {
@@ -171,9 +221,6 @@ async function runSingleRequestTest(testTitle, seats) {
   return result;
 }
 
-/**
- * Print what outcome should be expected
- */
 function printExpectation(message) {
   console.log("\nExpected:");
   console.log(message);
@@ -249,11 +296,7 @@ async function main() {
     /**
      * CASE 3
      * Overlapping multi-seat booking requests concurrently.
-     *
-     * Example:
-     * Request A wants Z4, Z5
-     * Request B wants Z5, Z6
-     *
+     * 
      * Goal:
      * Prove overlap is detected at write time.
      *
@@ -271,9 +314,7 @@ async function main() {
       );
 
       printExpectation(
-        "- At least one request should fail with 409 Conflict because both include the same seat\n" +
-        "- Depending on your implementation, one request may succeed fully\n" +
-        "- Because there is no transaction, you should manually inspect DB if you care about partial inserts"
+        "- At least one request should fail with 409 Conflict because both include the same seat\n" 
       );
 
       const conflictCount = [resultA, resultB].filter((r) => r.status === 409).length;
@@ -308,9 +349,6 @@ async function main() {
      * CASE 5
      * Duplicate seats inside the same request.
      *
-     * Example:
-     * ["Z11", "Z11"]
-     *
      * Goal:
      * Prove backend request validation rejects duplicate seat numbers
      * before or during processing.
@@ -323,12 +361,68 @@ async function main() {
       );
 
       printExpectation(
-        "- Request should fail\n" +
-        "- Preferably with 400 Bad Request or your chosen validation error status\n" +
-        "- It should NOT succeed"
+        "- Request should fail\n" 
+       
       );
 
       console.log(`\nObserved: status=${result.status}`);
+    }
+
+    /**
+     * CASE 6
+     * Deterministic partial-write probe (no transaction).
+     *
+     * Goal:
+     * Show a request can return 409 while still inserting an earlier seat
+     * in the same seat array.
+     */
+    await sleep(800);
+    {
+      console.log("\n==================================================");
+      console.log("TEST: Deterministic partial-write probe");
+      console.log("==================================================");
+
+      const freeSeat = TEST_SEATS.PROBE_FREE_SEAT;
+      const conflictSeat = TEST_SEATS.PROBE_CONFLICT_SEAT;
+      console.log(`Probe seats => freeSeat=${freeSeat}, conflictSeat=${conflictSeat}`);
+
+      const beforeSeatMap = await fetchSeatStatuses();
+      const freeSeatWasSold = isSeatSold(beforeSeatMap, freeSeat);
+
+      if (freeSeatWasSold) {
+        console.log(
+          `Skipping probe: ${freeSeat} is already sold. Change PROBE_FREE_SEAT to an unsold seat.`,
+        );
+      } else {
+        const conflictSeatWasSold = isSeatSold(beforeSeatMap, conflictSeat);
+        if (!conflictSeatWasSold) {
+          console.log(`${conflictSeat} is unsold. Prebooking it first...`);
+          const prebook = await createBookingRequest(
+            [conflictSeat],
+            "Prebook Conflict Seat",
+          );
+          printResult(prebook);
+        } else {
+          console.log(`${conflictSeat} already sold. Proceeding to probe request...`);
+        }
+
+        const probe = await createBookingRequest(
+          [freeSeat, conflictSeat],
+          "Partial-Write Probe Request",
+        );
+        printResult(probe);
+
+        const afterSeatMap = await fetchSeatStatuses();
+        const freeSeatNowSold = isSeatSold(afterSeatMap, freeSeat);
+
+        printExpectation(
+          "- Probe request should return 409 conflict\n" +
+          `- Without transaction, ${freeSeat} may still become sold`,
+        );
+        console.log(
+          `\nObserved: probeStatus=${probe.status}, ${freeSeat}SoldAfterProbe=${freeSeatNowSold}`,
+        );
+      }
     }
 
   } catch (error) {

@@ -9,6 +9,7 @@ const {
   calculateWheelchairSeats,
   loadSeatPlans,
   resolveAssignableSeatPlan,
+  hasFutureScreeningsForHall,
   deleteHallWithRules,
 } = require("../../services/hallService");
 const { validateHallInput } = require("../../utils/inputValidators");
@@ -232,6 +233,7 @@ exports.updateHall = asyncHandler(async (req, res) => {
     _id: req.params.id,
     hallType: data.hallType || hall.hallType || "Standard",
     seatPlan: data.seatPlanId || hall.seatPlan,
+    underMaintenance: data.underMaintenance,
   };
   const [seatPlans, hallTypes] = await Promise.all([
     loadSeatPlans(hall.seatPlan),
@@ -276,6 +278,32 @@ exports.updateHall = asyncHandler(async (req, res) => {
       }),
       400,
     );
+  }
+
+  const isTurningMaintenanceOn =
+    !hall.underMaintenance && data.underMaintenance === true;
+
+  if (isTurningMaintenanceOn) {
+    const hasFutureScreenings = await hasFutureScreeningsForHall(hall._id);
+    if (hasFutureScreenings) {
+      return renderForm(
+        res,
+        "halls/form",
+        buildFormState({
+          hall: hallStub,
+          req,
+          errors: [
+            "Cannot set hall under maintenance while future screenings are scheduled.",
+          ],
+          hallName: formData.hallName,
+          hallTypes,
+          selectedHallType: formData.selectedHallType,
+          seatPlans,
+          selectedSeatPlanId: formData.selectedSeatPlanId,
+        }),
+        400,
+      );
+    }
   }
 
   let updatedHall;

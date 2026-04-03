@@ -12,6 +12,9 @@ router.get("/create", screeningController.createForm);
 // Show screening detail
 router.get("/:id/view", screeningController.viewScreening);
 
+// Seat statuses for admin screening detail polling
+router.get("/:id/seat-statuses", screeningController.getScreeningSeatStatuses);
+
 // Create new screening
 router.post("/", screeningController.createScreening);
 

@@ -1,12 +1,41 @@
-import { createContext, useMemo, useState } from "react";
+import { createContext, useEffect, useMemo, useState } from "react";
 import { createAuthToken, registerCustomer } from "../api/auth.api";
-import { clearAccessToken, getAccessToken, setAccessToken } from "./authStore";
+import {
+  clearAccessToken,
+  clearCurrentCustomer,
+  getAccessToken,
+  getCurrentCustomer,
+  getCustomerFromAccessToken,
+  setAccessToken,
+  setCurrentCustomer as persistCurrentCustomer,
+} from "./authStore";
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(getAccessToken());
-  const [currentCustomer, setCurrentCustomer] = useState(null);
+  const [currentCustomer, setCurrentCustomer] = useState(() => getCurrentCustomer());
+  const [loginNotice, setLoginNotice] = useState(null);
+
+  function updateCurrentCustomer(customer) {
+    setCurrentCustomer(customer || null);
+    if (customer) {
+      persistCurrentCustomer(customer);
+    } else {
+      clearCurrentCustomer();
+    }
+  }
+
+  useEffect(() => {
+    if (!token || currentCustomer) {
+      return;
+    }
+
+    const fallbackCustomer = getCustomerFromAccessToken(token);
+    if (fallbackCustomer) {
+      updateCurrentCustomer(fallbackCustomer);
+    }
+  }, [token, currentCustomer]);
 
   async function signUp(input) {
     const response = await registerCustomer(input);
@@ -15,7 +44,10 @@ export function AuthProvider({ children }) {
     if (accessToken) {
       setAccessToken(accessToken);
       setToken(accessToken);
-      setCurrentCustomer(response?.data?.customer || null);
+      updateCurrentCustomer(
+        response?.data?.customer || getCustomerFromAccessToken(accessToken),
+      );
+      setLoginNotice(null);
     }
 
     return response;
@@ -28,7 +60,10 @@ export function AuthProvider({ children }) {
     if (accessToken) {
       setAccessToken(accessToken);
       setToken(accessToken);
-      setCurrentCustomer(response?.data?.customer || null);
+      updateCurrentCustomer(
+        response?.data?.customer || getCustomerFromAccessToken(accessToken),
+      );
+      setLoginNotice(response?.data?.notices?.[0] || null);
     }
 
     return response;
@@ -36,8 +71,14 @@ export function AuthProvider({ children }) {
 
   function signOut() {
     clearAccessToken();
+    clearCurrentCustomer();
     setToken(null);
     setCurrentCustomer(null);
+    setLoginNotice(null);
+  }
+
+  function dismissLoginNotice() {
+    setLoginNotice(null);
   }
 
   const value = useMemo(
@@ -45,11 +86,13 @@ export function AuthProvider({ children }) {
       token,
       currentCustomer,
       isAuthenticated: Boolean(token),
+      loginNotice,
       signUp,
       signIn,
       signOut,
+      dismissLoginNotice,
     }),
-    [token, currentCustomer],
+    [token, currentCustomer, loginNotice],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

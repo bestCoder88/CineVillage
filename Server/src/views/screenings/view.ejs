@@ -2,76 +2,234 @@
   title: `Screening Detail - CineVillage`,
   username: username,
   includeFontAwesome: false,
-  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css"]
+  stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/screening-seat-map.css"]
 }) %>
 
 <%
   const scheduledDurationMins = Math.round((new Date(screening.endAt) - new Date(screening.startAt)) / 60000);
   const currentMovieDurationMins = Number(screening.movie.durationMins);
   const hasDurationDrift = Number.isFinite(currentMovieDurationMins) && currentMovieDurationMins !== scheduledDurationMins;
+  const seatMap = new Map((seats || []).map((seat) => [seat.seatNumber, seat]));
 %>
 
 <style>
-  .duration-drift-badge {
-    display: inline-block;
-    margin-left: 0.5rem;
-    padding: 0.1rem 0.45rem;
-    border-radius: 999px;
-    border: 1px solid #facc15;
-    background: #fffbeb;
-    color: #92400e;
-    font-size: 0.75rem;
+  /* Traditional Corporate Styling */
+  .admin-container {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    margin-bottom: 20px;
+  }
+
+  .admin-header {
+    background: #f8fafc;
+    padding: 12px 20px;
+    border-bottom: 1px solid #d1d5db;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .admin-header h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #334155;
+  }
+
+  .admin-body {
+    padding: 20px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 150px 1fr 150px 1fr;
+    gap: 10px 20px;
+    font-size: 0.9rem;
+  }
+
+  .info-label {
     font-weight: 600;
-    white-space: nowrap;
+    color: #64748b;
+  }
+
+  .info-value {
+    color: #1e293b;
+  }
+
+  /* Seat Map UI */
+  .seat-map-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 0;
+    background: #f1f5f9;
+  }
+
+  .seat-map-screen {
+    width: 100%;
+    max-width: fit-content;
+    min-width: 200px;
+    margin-bottom: 30px;
+    background: #94a3b8;
+    color: white;
+    text-align: center;
+    padding: 4px 40px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    border-radius: 2px;
+  }
+
+  .seat-tile {
+    width: 32px;
+    height: 32px;
+    line-height: 32px;
+    margin: 2px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    border: 1px solid #cbd5e1;
+    display: inline-block;
+    text-align: center;
+    transition: background-color 0.2s;
+  }
+
+  /* --- NEW COLOR COORDINATION --- */
+  
+  /* Available = Grey */
+  .seat-tile-available { 
+    background: #e2e8f0; 
+    color: #475569; 
+    border-color: #cbd5e1;
+  }
+
+  /* Booked = Red */
+  .seat-tile-sold { 
+    background: #ef4444; 
+    color: #fff; 
+    border-color: #b91c1c; 
+  }
+
+  /* Wheelchair Modifier (Blue Border) */
+  .seat-tile-wheelchair {
+    border: 2px solid #3b82f6 !important;
+  }
+
+  /* Specific: Wheelchair Booked (Red background + Blue border) */
+  /* CSS Specificity handles this: .seat-tile-sold provides the background */
+  
+  /* ------------------------------- */
+
+  .duration-warning {
+    color: #b45309;
+    background: #fffbeb;
+    padding: 2px 6px;
+    border: 1px solid #fde68a;
+    border-radius: 3px;
+    font-size: 0.8rem;
+    font-weight: normal;
+  }
+
+  .metrics-bar {
+    display: flex;
+    gap: 30px;
+    margin-bottom: 20px;
+    padding: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
   }
 </style>
 
 <div class="page-header">
-  <h1>Screening Detail</h1>
+  <h1>Screening Management</h1>
   <div class="header-actions">
-    <a href="/screenings" class="btn btn-secondary">Back to Screenings</a>
-    <a href="/screenings/<%= screening._id %>/edit" class="btn">Edit Screening</a>
+    <a href="/screenings" class="btn btn-secondary">Back to List</a>
+    <a href="/screenings/<%= screening._id %>/edit" class="btn">Edit Details</a>
   </div>
 </div>
 
-<div class="detail-card">
-  <div class="detail-hero">
-    <% if (screening.movie.posterImage) { %>
-      <img src="<%= screening.movie.posterImage %>" alt="<%= screening.movie.title %>" class="detail-poster" />
-    <% } else { %>
-      <div class="detail-poster detail-poster-placeholder">No Image</div>
+<div class="admin-container">
+  <div class="admin-header">
+    <h2>General Information: <%= screening.movie.title %></h2>
+    <% if (hasDurationDrift) { %>
+      <span class="duration-warning">Duration Mismatch Detected</span>
     <% } %>
-
-    <div class="detail-summary">
-      <h2><%= screening.movie.title %></h2>
-      <p style="color: #6b7280; margin: 0.5rem 0;">
-        <%= screening.movie.genre %> • <%= screening.movie.rating %> • <%= scheduledDurationMins %> mins
-        <% if (hasDurationDrift) { %>
-          <span class="duration-drift-badge" title="Current movie duration differs from this scheduled slot.">Duration changed</span>
-        <% } %>
-      </p>
-    </div>
   </div>
-
-  <div class="detail-grid">
-    <div class="detail-item">
-      <span class="detail-label">Hall</span>
-      <p><%= screening.hall.name %></p>
+  <div class="admin-body">
+    <div class="info-grid">
+      <div class="info-label">Hall:</div>
+      <div class="info-value"><%= screening.hall.name %></div>
+      <div class="info-label">Rating/Genre:</div>
+      <div class="info-value"><%= screening.movie.rating %> / <%= screening.movie.genre %></div>
+      <div class="info-label">Start Time:</div>
+      <div class="info-value"><%= new Date(screening.startAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %></div>
+      <div class="info-label">Scheduled End:</div>
+      <div class="info-value"><%= new Date(screening.endAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %></div>
+      <div class="info-label">Duration:</div>
+      <div class="info-value"><%= scheduledDurationMins %> minutes</div>
     </div>
-    <div class="detail-item">
-      <span class="detail-label">Start Time</span>
-      <p><%= new Date(screening.startAt).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }) %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">End Time</span>
-      <p><%= new Date(screening.endAt).toLocaleString('en-US', { dateStyle: 'full', timeStyle: 'short' }) %></p>
-    </div>
-  </div>
-
-  <div class="detail-section">
-    <span class="detail-label">Movie Description</span>
-    <p><%= screening.movie.description %></p>
   </div>
 </div>
+
+<div class="admin-container" id="screening-seat-map" data-seat-status-endpoint="/screenings/<%= screening._id %>/seat-statuses">
+  <div class="admin-header">
+    <h2>Seat Occupancy & Real-time Status</h2>
+    <span style="font-size: 0.8rem; color: #64748b;" id="seat-map-last-updated">Initializing...</span>
+  </div>
+  
+  <div class="admin-body">
+    <div class="metrics-bar">
+      <div>Sold: <strong id="sold-seat-count"><%= soldCount %></strong></div>
+      <div>Available: <strong id="available-seat-count"><%= availableCount %></strong></div>
+      <div>Total capacity: <strong><%= (soldCount || 0) + (availableCount || 0) %></strong></div>
+    </div>
+
+    <% if (!seatLayout || !seatLayout.rows || seatLayout.rows.length === 0) { %>
+      <div style="padding: 20px; text-align: center; border: 1px dashed #cbd5e1; color: #64748b;">
+        No seat layout configuration found for this hall.
+      </div>
+    <% } else { %>
+      <div class="seat-map-wrapper">
+        <div class="seat-map-grid-assembly" style="display: flex; flex-direction: column; align-items: center;">
+          <div class="seat-map-screen">Screen</div>
+          
+          <div class="seat-map-grid" id="seat-map-grid">
+            <% seatLayout.rows.forEach((rowLabel) => { %>
+              <div class="seat-map-row" data-row-label="<%= rowLabel %>" style="display: flex; align-items: center; justify-content: center;">
+                <span class="seat-map-row-label" style="width: 30px; font-weight: bold; font-size: 0.8rem;"><%= rowLabel %></span>
+                <div class="seat-map-row-seats" style="display: flex;">
+                  <% for (let index = 0; index < seatLayout.seatsPerRow; index += 1) { %>
+                    <% const seatNumber = `${rowLabel}${index + 1}`; %>
+                    <% const seatInfo = seatMap.get(seatNumber); %>
+                    <% if (!seatInfo) { %>
+                      <span class="seat-tile" style="border: none; background: transparent;"></span>
+                    <% } else { %>
+                      <span
+                        class="seat-tile <%= seatInfo.status === 'sold' ? 'seat-tile-sold' : 'seat-tile-available' %> <%= seatInfo.seatType === 'wheelchair' ? 'seat-tile-wheelchair' : '' %>"
+                        data-seat-number="<%= seatNumber %>"
+                        data-seat-status="<%= seatInfo.status %>"
+                      >
+                        <%= seatNumber %>
+                      </span>
+                    <% } %>
+                  <% } %>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+
+        <!-- Updated Legend for Clarity -->
+        <div class="seat-map-legend" style="margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; font-size: 0.8rem;">
+          <span class="seat-legend-item"><i class="seat-tile seat-tile-available" style="width:14px; height:14px; vertical-align:middle; margin:0 4px 0 0;"></i> Available</span>
+          <span class="seat-legend-item"><i class="seat-tile seat-tile-sold" style="width:14px; height:14px; vertical-align:middle; margin:0 4px 0 0;"></i> Booked</span>
+          <span class="seat-legend-item"><i class="seat-tile seat-tile-available seat-tile-wheelchair" style="width:14px; height:14px; vertical-align:middle; margin:0 4px 0 0;"></i> Wheelchair Seat (Available)</span>
+          <span class="seat-legend-item"><i class="seat-tile seat-tile-sold seat-tile-wheelchair" style="width:14px; height:14px; vertical-align:middle; margin:0 4px 0 0;"></i> Wheelchair Seat (Booked)</span>
+        </div>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<script src="/js/screening-seat-map.js"></script>
 
 <%- include("../partials/app-layout-end") %>

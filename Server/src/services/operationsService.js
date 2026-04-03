@@ -12,6 +12,12 @@ const DAY_LABELS = [
   { dayOfWeek: 0, label: "Sunday" },
 ];
 
+const DEFAULT_TICKET_PRICING = {
+  standard: 10,
+  imax: 15,
+  premium: 20,
+};
+
 const DEFAULT_WEEKLY_HOURS = [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
   dayOfWeek,
   isClosed: false,
@@ -23,6 +29,7 @@ function buildDefaultOperationConfig() {
   return {
     key: "default",
     weeklyHours: DEFAULT_WEEKLY_HOURS.map((day) => ({ ...day })),
+    ticketPricing: { ...DEFAULT_TICKET_PRICING },
   };
 }
 
@@ -126,6 +133,84 @@ function normalizeWeeklyHours(weeklyHours) {
   });
 }
 
+function normalizePriceValue(value, fallback) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) {
+    return fallback;
+  }
+
+  return Math.round(numeric * 100) / 100;
+}
+
+function normalizeTicketPricing(ticketPricing = {}) {
+  return {
+    standard: normalizePriceValue(
+      ticketPricing.standard,
+      DEFAULT_TICKET_PRICING.standard,
+    ),
+    imax: normalizePriceValue(ticketPricing.imax, DEFAULT_TICKET_PRICING.imax),
+    premium: normalizePriceValue(
+      ticketPricing.premium,
+      DEFAULT_TICKET_PRICING.premium,
+    ),
+  };
+}
+
+function parseTicketPricingInput(body = {}) {
+  const errors = [];
+
+  const standardRaw = String(body.ticketPriceStandard || "").trim();
+  const imaxRaw = String(body.ticketPriceIMAX || "").trim();
+  const premiumRaw = String(body.ticketPricePremium || "").trim();
+
+  const entries = [
+    { label: "Standard", raw: standardRaw, key: "standard" },
+    { label: "IMAX", raw: imaxRaw, key: "imax" },
+    { label: "Premium", raw: premiumRaw, key: "premium" },
+  ];
+
+  const ticketPricing = {};
+
+  entries.forEach(({ label, raw, key }) => {
+    if (raw.length === 0) {
+      errors.push(`${label}: price is required.`);
+      return;
+    }
+
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric)) {
+      errors.push(`${label}: price must be a valid number.`);
+      return;
+    }
+
+    if (numeric < 0) {
+      errors.push(`${label}: price cannot be negative.`);
+      return;
+    }
+
+    ticketPricing[key] = Math.round(numeric * 100) / 100;
+  });
+
+  return {
+    errors,
+    ticketPricing: normalizeTicketPricing(ticketPricing),
+  };
+}
+
+function getTicketPriceByHallType(ticketPricing, hallType) {
+  const normalizedPricing = normalizeTicketPricing(ticketPricing);
+
+  switch (hallType) {
+    case "IMAX":
+      return normalizedPricing.imax;
+    case "Premium":
+      return normalizedPricing.premium;
+    case "Standard":
+    default:
+      return normalizedPricing.standard;
+  }
+}
+
 async function getOperationConfig() {
   let config = await Operation.findOne({ key: "default" }).lean();
 
@@ -134,24 +219,31 @@ async function getOperationConfig() {
     return {
       ...(config.toObject ? config.toObject() : config),
       weeklyHours: normalizeWeeklyHours(config.weeklyHours),
+      ticketPricing: normalizeTicketPricing(config.ticketPricing),
     };
   }
 
   return {
     ...config,
     weeklyHours: normalizeWeeklyHours(config.weeklyHours),
+    ticketPricing: normalizeTicketPricing(config.ticketPricing),
   };
 }
 
-async function saveOperationWeeklyHours(weeklyHours) {
+async function saveOperationWeeklyHours(weeklyHours, ticketPricing = null) {
   const normalized = normalizeWeeklyHours(weeklyHours);
+  const update = {
+    key: "default",
+    weeklyHours: normalized,
+  };
+
+  if (ticketPricing) {
+    update.ticketPricing = normalizeTicketPricing(ticketPricing);
+  }
 
   await Operation.findOneAndUpdate(
     { key: "default" },
-    {
-      key: "default",
-      weeklyHours: normalized,
-    },
+    update,
     {
       upsert: true,
       new: true,
@@ -272,11 +364,15 @@ async function validateOperatingHoursChange(newWeeklyHours) {
 }
 
 module.exports = {
+  DEFAULT_TICKET_PRICING,
   getOperationConfig,
   saveOperationWeeklyHours,
   parseTimeToMinutes,
   parseWeeklyHoursInput,
+  parseTicketPricingInput,
   mapWeeklyHoursForView,
+  normalizeTicketPricing,
+  getTicketPriceByHallType,
   validateScreeningWithinOperatingHours,
   validateOperatingHoursChange,
 };

@@ -6,11 +6,12 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { fetchScreeningById } from "../../../api/fetchScreenings";
+import { fetchScreeningById, fetchScreeningSeats } from "../../../api/fetchScreenings";
 import { createBooking } from "../../../api/fetchBookings";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { formatDateTime } from "../../../lib/date";
+import { MAX_SEATS_PER_BOOKING } from "../../../config/constants";
 import "../styles/booking-payment.css";
 
 function isValidId(value) {
@@ -22,6 +23,80 @@ function parseSeatNumbers(rawSeats) {
     .split(",")
     .map((seat) => seat.trim().toUpperCase())
     .filter(Boolean);
+}
+
+function validateSeatSelection(selectedSeats, seatsFromMap = []) {
+  const normalized = Array.isArray(selectedSeats) ? selectedSeats : [];
+  const uniqueSeats = [...new Set(normalized)];
+
+  if (uniqueSeats.length === 0) {
+    return {
+      isValid: false,
+      message: "No seats selected. Please return to seat selection.",
+      seatNumbers: uniqueSeats,
+    };
+  }
+
+  if (uniqueSeats.length > MAX_SEATS_PER_BOOKING) {
+    return {
+      isValid: false,
+      message: `Maximum ${MAX_SEATS_PER_BOOKING} seats are allowed per transaction. Please reduce your selected seats.`,
+      seatNumbers: uniqueSeats,
+    };
+  }
+
+  if (uniqueSeats.length !== normalized.length) {
+    return {
+      isValid: false,
+      message: "Duplicate seats detected. Please reselect your seats.",
+      seatNumbers: uniqueSeats,
+    };
+  }
+
+  const seatMap = new Map(
+    (Array.isArray(seatsFromMap) ? seatsFromMap : []).map((seat) => [
+      String(seat?.seatNumber || "").toUpperCase(),
+      seat,
+    ]),
+  );
+
+  const invalidSeats = uniqueSeats.filter((seatNumber) => !seatMap.has(seatNumber));
+  if (invalidSeats.length > 0) {
+    const quoted = invalidSeats.map((seat) => `"${seat}"`).join(", ");
+    return {
+      isValid: false,
+      message: `Invalid seat selection: ${quoted}. Please return and choose again.`,
+      seatNumbers: uniqueSeats,
+    };
+  }
+
+  const takenSeats = uniqueSeats.filter((seatNumber) => {
+    const seat = seatMap.get(seatNumber);
+    return seat?.status === "sold";
+  });
+
+  if (takenSeats.length > 0) {
+    if (takenSeats.length === 1) {
+      return {
+        isValid: false,
+        message: `Seat ${takenSeats[0]} is already taken. Please choose another seat.`,
+        seatNumbers: uniqueSeats,
+      };
+    }
+
+    const seatList = takenSeats.join(", ");
+    return {
+      isValid: false,
+      message: `Seats ${seatList} are already taken. Please choose other seats.`,
+      seatNumbers: uniqueSeats,
+    };
+  }
+
+  return {
+    isValid: true,
+    message: "",
+    seatNumbers: uniqueSeats,
+  };
 }
 
 const PAYMENT_METHODS = [
@@ -39,6 +114,7 @@ export default function BookingPaymentPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [submitError, setSubmitError] = useState("");
+  const [seatValidationError, setSeatValidationError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -62,11 +138,20 @@ export default function BookingPaymentPage() {
     let isMounted = true;
     setLoading(true);
     setError("");
-
-    fetchScreeningById(screeningId)
-      .then((response) => {
+    
+    //latest seat-map fetch on checkout load
+    Promise.all([fetchScreeningById(screeningId), fetchScreeningSeats(screeningId)])
+      .then(([screeningResponse, seatsResponse]) => {
         if (!isMounted) return;
-        setPayload(response?.data || null);
+        const screeningData = screeningResponse?.data || null;
+        const latestSeats = Array.isArray(seatsResponse?.data?.seats)
+          ? seatsResponse.data.seats
+          : [];
+
+        setPayload(screeningData);
+
+        const validation = validateSeatSelection(selectedSeats, latestSeats);
+        setSeatValidationError(validation.isValid ? "" : validation.message);
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -79,7 +164,7 @@ export default function BookingPaymentPage() {
     return () => {
       isMounted = false;
     };
-  }, [screeningId]);
+  }, [screeningId, selectedSeats]);
 
   const totalPrice = useMemo(() => {
     const ticketPrice = Number(screening?.price || 0);
@@ -92,23 +177,37 @@ export default function BookingPaymentPage() {
     mobile.trim() !== "" &&
     email.trim() !== "" &&
     paymentMethod !== "";
+  const isCheckoutBlocked = !selectedSeats.length || !isFormValid || isSubmitting || Boolean(seatValidationError);
 
   async function handleConfirmPurchase() {
-    if (
-      !selectedSeats.length ||
-      !isFormValid ||
-      isSubmitting
-    ) {
+    if (isCheckoutBlocked) {
       return;
     }
 
     setIsSubmitting(true);
     setSubmitError("");
+    setSeatValidationError("");
 
+//     second real-time revalidation right before booking submit:
+// fetches latest seats again and blocks stale checkout
     try {
+      const latestSeatsResponse = await fetchScreeningSeats(screeningId);
+      const latestSeats = Array.isArray(latestSeatsResponse?.data?.seats)
+        ? latestSeatsResponse.data.seats
+        : [];
+
+      const latestValidation = validateSeatSelection(selectedSeats, latestSeats);
+      if (!latestValidation.isValid) {
+        setSeatValidationError(latestValidation.message);
+        return;
+      }
+
       const response = await createBooking({
         screeningId,
-        seatNumbers: selectedSeats,
+        seatNumbers: latestValidation.seatNumbers,
+        fullName,
+        mobile,
+        email,
       });
       const bookingData = response?.data || {};
       navigate({
@@ -252,16 +351,17 @@ export default function BookingPaymentPage() {
                 {submitError}
               </p>
             ) : null}
+            {seatValidationError ? (
+              <p className="booking-payment-error booking-payment-error--summary">
+                {seatValidationError}
+              </p>
+            ) : null}
 
             <button
               type="button"
               className="booking-pay-now-btn"
               onClick={handleConfirmPurchase}
-              disabled={
-                !selectedSeats.length ||
-                !isFormValid ||
-                isSubmitting
-              }
+              disabled={isCheckoutBlocked}
             >
               {isSubmitting ? "Processing..." : "Pay Now"}
             </button>

@@ -18,6 +18,12 @@ const MOVIE_STATUS = {
   ARCHIVED: "Archived",
 };
 
+// Screening status values
+const SCREENING_STATUS = {
+  SCHEDULED: "scheduled",
+  CANCELLED: "cancelled",
+};
+
 // Movie genres
 const MOVIE_GENRES = {
   ACTION: "Action",
@@ -84,6 +90,7 @@ const DAYS_OF_WEEK = {
 module.exports = {
   TIME,
   MOVIE_STATUS,
+  SCREENING_STATUS,
   MOVIE_GENRES,
   MOVIE_RATINGS,
   SEAT_TYPES,

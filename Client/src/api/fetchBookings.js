@@ -1,5 +1,6 @@
 import { request } from "../lib/httpClient";
 
+// send to backend via POST request 
 export async function createBooking(payload) {
   return request("/api/bookings", {
     method: "POST",

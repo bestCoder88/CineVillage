@@ -1,12 +1,17 @@
 const app = require("./app");
 const { env } = require("./config/env");
 const { connectToDatabase, closeDatabase } = require("./db/connection");
+const {
+  startExpiredSeatReservationCleanupJob,
+} = require("./services/seatReservationService");
 
 let server;
+let stopSeatReservationCleanupJob = null;
 
 async function startServer() {
   try {
     await connectToDatabase();
+    stopSeatReservationCleanupJob = startExpiredSeatReservationCleanupJob();
 
     server = app.listen(env.port, () => {
       console.log(`✓ Server running on http://localhost:${env.port}`);
@@ -22,6 +27,11 @@ async function startServer() {
 
 async function shutdown() {
   console.log("\n\nShutting down gracefully...");
+
+  if (typeof stopSeatReservationCleanupJob === "function") {
+    stopSeatReservationCleanupJob();
+    stopSeatReservationCleanupJob = null;
+  }
 
   if (server) {
     await new Promise((resolve, reject) => {

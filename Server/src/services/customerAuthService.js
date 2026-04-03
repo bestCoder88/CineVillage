@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const Customer = require("../models/Customer");
-const { TIME } = require("../config/constants");
+const { BookingSeat, BOOKING_SEAT_STATUS } = require("../models/BookingSeat");
+const { TIME, SCREENING_STATUS } = require("../config/constants");
 const { env } = require("../config/env");
 
 const ACCESS_TOKEN_TTL_MS = 7 * TIME.ONE_DAY_MS;
@@ -12,6 +13,29 @@ function createAuthError({ status, code, message, details = null }) {
   error.code = code;
   error.details = details;
   return error;
+}
+
+function mapDuplicateCustomerCreateError(error, {
+  fallbackMessage = "Customer already exists.",
+} = {}) {
+  if (!error || error.code !== 11000) {
+    return null;
+  }
+
+  const duplicateField = error?.keyPattern?.username
+    ? "username"
+    : error?.keyPattern?.email
+      ? "email"
+      : null;
+
+  return createAuthError({
+    status: 409,
+    code: "CONFLICT",
+    message: duplicateField
+      ? `Customer ${duplicateField} already exists.`
+      : fallbackMessage,
+    details: duplicateField ? { field: duplicateField } : null,
+  });
 }
 
 function normalizeLogin(value) {
@@ -85,14 +109,74 @@ async function registerCustomer({ username, email, password, phoneNumber = "" })
     });
   }
 
-  const customer = await Customer.create({
-    username: normalizedUsername,
-    email: normalizedEmail,
-    password,
-    phoneNumber: normalizeLogin(phoneNumber),
-  });
+  let customer;
+  try {
+    customer = await Customer.create({
+      username: normalizedUsername,
+      email: normalizedEmail,
+      password,
+      phoneNumber: normalizeLogin(phoneNumber),
+    });
+  } catch (error) {
+    const mapped = mapDuplicateCustomerCreateError(error, {
+      fallbackMessage: "Customer username or email already exists.",
+    });
+
+    if (mapped) {
+      throw mapped;
+    }
+
+    throw error;
+  }
 
   return await createCustomerSession(customer);
+}
+
+async function getCustomerCancellationLoginNotice(customerId) {
+  const rows = await BookingSeat.find({
+    customer: customerId,
+    status: BOOKING_SEAT_STATUS.SOLD,
+  })
+    .populate({
+      path: "screening",
+      select: "startAt status movie",
+      populate: [{ path: "movie", select: "title" }],
+    })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(30)
+    .lean();
+
+  const now = new Date();
+  const cancelledFutureBooking = rows.find((row) => {
+    const screening = row?.screening;
+    if (!screening || screening.status !== SCREENING_STATUS.CANCELLED) {
+      return false;
+    }
+
+    const startAtDate = new Date(screening.startAt);
+    return Number.isFinite(startAtDate.getTime()) && startAtDate >= now;
+  });
+
+  if (!cancelledFutureBooking) {
+    return null;
+  }
+
+  const movieTitle =
+    cancelledFutureBooking?.screening?.movie?.title || "your selected movie";
+  const screeningStartAt = cancelledFutureBooking?.screening?.startAt;
+  const screeningDateTime = screeningStartAt
+    ? new Date(screeningStartAt).toLocaleString("en-SG", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "the scheduled time";
+
+  return {
+    type: "screening_cancelled",
+    title: "Screening Cancelled",
+    message: `We're so sorry that your booking (${movieTitle}, ${screeningDateTime}) has been cancelled due to unforeseen circumstances. Full refund will be made within 3–5 business days. 
+    If you have any questions or concerns, please contact us at support@cinevillage.com. We apologize for the inconvenience and thank you for your understanding.`,
+  };
 }
 
 async function loginCustomer({ login, password }) {
@@ -120,7 +204,17 @@ async function loginCustomer({ login, password }) {
     });
   }
 
-  return await createCustomerSession(customer);
+  const session = await createCustomerSession(customer);
+  const cancellationNotice = await getCustomerCancellationLoginNotice(customer._id);
+
+  if (!cancellationNotice) {
+    return session;
+  }
+
+  return {
+    ...session,
+    notices: [cancellationNotice],
+  };
 }
 
 async function authenticateCustomerAccessToken(rawToken) {
@@ -129,20 +223,30 @@ async function authenticateCustomerAccessToken(rawToken) {
     return null;
   }
 
+  let payload;
   try {
-    const payload = jwt.verify(token, env.jwtSecret);
-    const customerId = String(payload.sub || "");
-    if (!customerId) {
+    payload = jwt.verify(token, env.jwtSecret);
+  } catch (error) {
+    if (
+      error?.name === "TokenExpiredError" ||
+      error?.name === "JsonWebTokenError" ||
+      error?.name === "NotBeforeError"
+    ) {
       return null;
     }
 
-    return await Customer.findOne({
-      _id: customerId,
-      isActive: true,
-    });
-  } catch (error) {
+    throw error;
+  }
+
+  const customerId = String(payload?.sub || "");
+  if (!customerId) {
     return null;
   }
+
+  return await Customer.findOne({
+    _id: customerId,
+    isActive: true,
+  });
 }
 
 async function deactivateCustomerAccount(customerId) {

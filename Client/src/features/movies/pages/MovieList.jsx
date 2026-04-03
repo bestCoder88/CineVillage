@@ -4,6 +4,7 @@ import MovieCard from "../components/MovieCard";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { MOVIE_STATUS } from "../../../config/constants";
+import { useAuth } from "../../../hooks/useAuth";
 import "../styles/movie-list.css";
 
 const TABS = [
@@ -25,6 +26,7 @@ function applyTabFilter(movies, selectedTab) {
 }
 
 export default function MovieList() {
+  const { loginNotice, dismissLoginNotice } = useAuth();
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -117,6 +119,25 @@ export default function MovieList() {
 
   return (
     <div className="movie-list-page">
+      {loginNotice?.message ? (
+        <div className="notice-overlay" role="dialog" aria-modal="true">
+          <div className="notice-card">
+            <p className="notice-kicker">Important Notice</p>
+            <h2 className="notice-title">
+              {loginNotice.title || "Screening Cancelled"}
+            </h2>
+            <p className="notice-body">{loginNotice.message}</p>
+            <button
+              type="button"
+              className="notice-action"
+              onClick={dismissLoginNotice}
+            >
+              I Understand
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <header className="movie-list-header">
         <h1 className="movie-list-title">ALL FILMS</h1>
         <span className="movie-list-title-line" />

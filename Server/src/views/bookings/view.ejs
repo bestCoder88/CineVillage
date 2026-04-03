@@ -5,6 +5,75 @@
   stylesheets: ["/css/base.css", "/css/components.css", "/css/app-shell.css", "/css/management-pages.css", "/css/bookings.css"]
 }) %>
 
+<style>
+  /* Traditional Corporate Admin Styling */
+  .admin-panel {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 2px; /* Sharper corners for a more formal look */
+    margin-bottom: 20px;
+  }
+
+  .admin-panel-header {
+    background: #f8fafc;
+    padding: 10px 15px;
+    border-bottom: 1px solid #d1d5db;
+    font-weight: 600;
+    color: #334155;
+    font-size: 0.95rem;
+  }
+
+  /* Standard Property Table */
+  .property-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .property-table tr {
+    border-bottom: 1px solid #f1f5f9;
+  }
+
+  .property-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .property-label {
+    width: 200px;
+    padding: 12px 15px;
+    background-color: #fcfcfd;
+    color: #64748b;
+    font-weight: 600;
+    border-right: 1px solid #f1f5f9;
+    vertical-align: top;
+  }
+
+  .property-value {
+    padding: 12px 15px;
+    color: #1e293b;
+    vertical-align: top;
+  }
+
+  .status-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 3px;
+    background: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    text-transform: uppercase;
+  }
+
+  code.booking-ref {
+    background: #f1f5f9;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-family: monospace;
+    color: #475569;
+  }
+</style>
+
 <div class="page-header">
   <h1>Booking Detail</h1>
   <div class="header-actions">
@@ -12,49 +81,80 @@
   </div>
 </div>
 
-<div class="detail-card">
-  <div class="detail-grid">
-    <div class="detail-item">
-      <span class="detail-label">Booking ID</span>
-      <p><code><%= booking.bookingId %></code></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Customer</span>
-      <p><%= booking.customerName %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Customer Email</span>
-      <p><%= booking.customerEmail || "-" %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Movie</span>
-      <p><%= booking.movieTitle %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Screening Date/Time</span>
-      <p><%= booking.screeningDateTime ? new Date(booking.screeningDateTime).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" }) : "-" %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Hall</span>
-      <p><%= booking.hallName %><%= booking.hallType ? ` • ${booking.hallType}` : "" %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Seats</span>
-      <p><%= booking.seats.length > 0 ? booking.seats.join(", ") : "-" %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Total Paid</span>
-      <p>$<%= Number(booking.totalPaid || 0).toFixed(2) %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Status</span>
-      <p><%= String(booking.status || "-").toUpperCase() %></p>
-    </div>
-    <div class="detail-item">
-      <span class="detail-label">Booking Created At</span>
-      <p><%= booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-US", { dateStyle: "full", timeStyle: "short" }) : "-" %></p>
-    </div>
-  </div>
+<div class="admin-panel">
+  <div class="admin-panel-header">Booking Information</div>
+  <table class="property-table">
+    <tbody>
+      <tr>
+        <td class="property-label">Booking Reference</td>
+        <td class="property-value"><code class="booking-ref"><%= booking.bookingId %></code></td>
+      </tr>
+      <tr>
+        <td class="property-label">Customer Name</td>
+        <td class="property-value"><%= booking.customerName %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Email Address</td>
+        <td class="property-value"><%= booking.customerEmail || "-" %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Mobile Number</td>
+        <td class="property-value"><%= booking.customerMobile || "-" %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Movie Title</td>
+        <td class="property-value"><strong><%= booking.movieTitle %></strong></td>
+      </tr>
+      <tr>
+        <td class="property-label">Screening Schedule</td>
+        <td class="property-value">
+          <%= booking.screeningDateTime ? new Date(booking.screeningDateTime).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" }) : "-" %>
+        </td>
+      </tr>
+      <tr>
+        <td class="property-label">Cinema Hall</td>
+        <td class="property-value"><%= booking.hallName %><%= booking.hallType ? ` (${booking.hallType})` : "" %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Assigned Seats</td>
+        <td class="property-value"><%= booking.seats.length > 0 ? booking.seats.join(", ") : "-" %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Original Amount Paid</td>
+        <td class="property-value">$<%= Number(booking.originalTotalPaid || booking.totalPaid || 0).toFixed(2) %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Refunded Amount</td>
+        <td class="property-value">$<%= Number(booking.refundedAmount || 0).toFixed(2) %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Net Amount</td>
+        <td class="property-value">$<%= Number(booking.totalPaid || 0).toFixed(2) %></td>
+      </tr>
+      <tr>
+        <td class="property-label">Transaction Status</td>
+        <td class="property-value">
+          <span class="status-tag">
+            <%= booking.transactionStatus === "refunded" ? "Refunded" : "Completed" %>
+          </span>
+        </td>
+      </tr>
+      <% if (booking.isRefunded) { %>
+      <tr>
+        <td class="property-label">Refund Note</td>
+        <td class="property-value">
+          Fully refunded due to cancelled screening.<%= booking.refundReason ? ` Reason: ${booking.refundReason}` : "" %>
+        </td>
+      </tr>
+      <% } %>
+      <tr>
+        <td class="property-label">Created Timestamp</td>
+        <td class="property-value">
+          <%= booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium" }) : "-" %>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
 <%- include("../partials/app-layout-end") %>

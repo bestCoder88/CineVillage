@@ -4,6 +4,7 @@ import { RequireAuth } from "../auth/requireAuth";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { RegisterPage } from "../features/auth/pages/RegisterPage";
 import { LogoutPage } from "../features/auth/pages/LogoutPage";
+import { ProfilePage } from "../features/auth/pages/ProfilePage";
 import MovieList from "../features/movies/pages/MovieList";
 import MovieDetail from "../features/movies/pages/MovieDetail";
 import BookingSeatsPage from "../features/screenings/pages/BookingSeatsPage";
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
           // Movie browsing.
           { path: "movies", element: <MovieList /> },
           { path: "tickets", element: <BookingHistory /> },
+          { path: "profile", element: <ProfilePage /> },
           { path: "logout", element: <LogoutPage /> },
           // Movie detail with screening list
           { path: "movies/:movieId/screenings", element: <MovieDetail /> },

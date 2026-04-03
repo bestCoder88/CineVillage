@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchMyBookings } from "../../../api/fetchBookings";
 import Loading from "../../../components/ui/Loading";
@@ -34,98 +34,110 @@ export default function BookingHistory() {
         if (isMounted) setLoading(false);
       });
 
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [selectedTab]);
 
-  if (loading) return <Loading />;
-  if (error) return <ErrorMessage message={error} />;
+  const orderedBookings = useMemo(() => {
+    const normalized = Array.isArray(bookings) ? [...bookings] : [];
+    return normalized.sort((left, right) => {
+      const leftTime = new Date(left?.screeningDateTime || 0).getTime();
+      const rightTime = new Date(right?.screeningDateTime || 0).getTime();
+      return selectedTab === "upcoming" ? leftTime - rightTime : rightTime - leftTime;
+    });
+  }, [bookings, selectedTab]);
 
   return (
     <section className="booking-history-page">
       <div className="booking-history-shell">
         <header className="booking-history-header">
-          <h1>My Tickets</h1>
-         
-        </header>
-
-        <header className="booking-history-tabs" aria-label="Ticket status tabs">
-          <button
-            type="button"
-            className={`booking-history-tab ${selectedTab === "upcoming" ? "is-active" : ""}`}
-            onClick={() => setSelectedTab("upcoming")}
-          >
-            Upcoming
-          </button>
-          <button
-            type="button"
-            className={`booking-history-tab ${selectedTab === "completed" ? "is-active" : ""}`}
-            onClick={() => setSelectedTab("completed")}
-          >
-            Completed
-          </button>
-        </header>
-
-        {!bookings.length ? (
-          <section className="booking-history-empty">
-            <p>
-              {selectedTab === "upcoming"
-                ? "You have no upcoming screenings booked yet."
-                : "You do not have completed screenings yet."}
-            </p>
-            {/* <Link to="/movies" className="booking-history-link">
-              Browse Movies
-            </Link> */}
-          </section>
-        ) : (
-          <div className="booking-history-list">
-            {bookings.map((booking) => (
-              <article className="booking-history-card" key={booking.bookingId}>
-                <div className="booking-history-card-top">
-                  <h2>{booking.movieTitle || "Movie"}</h2>
-                 
-                </div>
-
-                <div className="booking-history-grid">
-                  <div>
-                    <span className="booking-history-label">Date & Time</span>
-                    <p>{formatDateTime(booking.screeningDateTime)}</p>
-                  </div>
-                  <div>
-                    <span className="booking-history-label">Hall</span>
-                    <p>{booking.hallName || "-"}</p>
-                  </div>
-                  <div>
-                    <span className="booking-history-label">Seats</span>
-                    <p>
-                      {Array.isArray(booking.seats) && booking.seats.length
-                        ? booking.seats.join(", ")
-                        : "-"}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="booking-history-label">Total Paid</span>
-                    <p>{formatPrice(booking.totalPaid)}</p>
-                  </div>
-                </div>
-
-                <div className="booking-history-footer">
-                  <p>
-                    <span className="booking-history-label">Booked At</span>
-                    {` ${formatDateTime(booking.createdAt)}`}
-                  </p>
-                  <Link
-                    className="booking-history-link"
-                    to={`/bookings/new/${booking.screeningId}/confirmation?bookingId=${booking.bookingId}`}
-                  >
-                    View Booking
-                  </Link>
-                </div>
-              </article>
-            ))}
+          <div className="header-content-left">
+            <h1>My Tickets</h1>
           </div>
-        )}
+          <div className="booking-history-tabs">
+            <button
+              type="button"
+              className={`tab-link ${selectedTab === "upcoming" ? "is-active" : ""}`}
+              onClick={() => setSelectedTab("upcoming")}
+            >
+              Upcoming
+            </button>
+            <button
+              type="button"
+              className={`tab-link ${selectedTab === "completed" ? "is-active" : ""}`}
+              onClick={() => setSelectedTab("completed")}
+            >
+              Completed
+            </button>
+          </div>
+        </header>
+
+        <div className="booking-list-wrapper">
+          {loading ? (
+            <div className="status-container">
+              <Loading />
+            </div>
+          ) : error ? (
+            <div className="status-container">
+              <ErrorMessage message={error} />
+            </div>
+          ) : !orderedBookings.length ? (
+            <div className="status-container">
+              <p className="empty-text">
+                {selectedTab === "upcoming"
+                  ? "No upcoming screenings found."
+                  : "No completed screening history found."}
+              </p>
+            </div>
+          ) : (
+            <div className="booking-list">
+              {orderedBookings.map((booking) => (
+                <div className="booking-row" key={booking.bookingId}>
+                  <div className="row-content">
+                    <div className="col-movie">
+                      <span className="row-label">Movie</span>
+                      <h2>{booking.movieTitle || "Movie Title"}</h2>
+                      <p className="sub-detail">{booking.hallName} • {formatDateTime(booking.screeningDateTime)}</p>
+                    </div>
+
+                    <div className="col-data">
+                      <span className="row-label">Seats</span>
+                      <p className="data-text">
+                        {Array.isArray(booking.seats) ? booking.seats.join(", ") : "-"}
+                      </p>
+                    </div>
+
+                    <div className="col-data">
+                      <span className="row-label">Amount</span>
+                      <p className="data-text">{formatPrice(booking.totalPaid)}</p>
+                    </div>
+
+                    <div className="col-data">
+                      <span className="row-label">Status</span>
+                      <p className={`status-text ${booking.status === 'cancelled' ? 'is-cancelled' : 'is-confirmed'}`}>
+                        {booking.status === "cancelled" ? "Cancelled" : "Confirmed"}
+                      </p>
+                    </div>
+
+                    <div className="col-action">
+                      <Link
+                        className="btn-view"
+                        to={`/bookings/new/${booking.screeningId}/confirmation?bookingId=${booking.bookingId}`}
+                      >
+                        View Ticket
+                      </Link>
+                    </div>
+                  </div>
+                  
+                  {booking.status === "cancelled" && (
+                    <div className="row-alert">
+                      This screening has been cancelled. Please contact support if you have any questions.
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

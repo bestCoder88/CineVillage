@@ -39,6 +39,26 @@ const operationSchema = new mongoose.Schema(
       type: [dayHoursSchema],
       default: [],
     },
+    ticketPricing: {
+      standard: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 10,
+      },
+      imax: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 15,
+      },
+      premium: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 20,
+      },
+    },
   },
   {
     timestamps: true,

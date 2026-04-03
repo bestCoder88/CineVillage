@@ -8,11 +8,11 @@
 <div class="page-header">
   <div>
     <h1>Bookings</h1>
-    <p class="page-subtitle">Central booking records across all screenings</p>
+    
   </div>
 </div>
 
-<div class="summary-grid">
+<!-- <div class="summary-grid">
   <div class="summary-card">
     <p class="summary-label">Bookings</p>
     <p class="summary-value"><%= summary.totalBookings %></p>
@@ -25,7 +25,7 @@
     <p class="summary-label">Total Paid</p>
     <p class="summary-value">$<%= Number(summary.totalRevenue || 0).toFixed(2) %></p>
   </div>
-</div>
+</div> -->
 
 <div class="search-panel bookings-filter-panel">
   <form method="GET" action="/bookings" class="bookings-filter-form">
@@ -96,6 +96,7 @@
           <th>Hall</th>
           <th>Seats</th>
           <th>Total Paid</th>
+          <th>Transaction Status</th>
           <th>Booking Created At</th>
           <th>Actions</th>
         </tr>
@@ -110,6 +111,7 @@
             <td><%= booking.hallName %></td>
             <td><%= booking.seats.length > 0 ? booking.seats.join(", ") : "-" %></td>
             <td>$<%= Number(booking.totalPaid || 0).toFixed(2) %></td>
+            <td><%= booking.transactionStatus === "refunded" ? "Refunded" : "Completed" %></td>
             <td><%= booking.createdAt ? new Date(booking.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "-" %></td>
             <td class="action-buttons">
               <a href="/bookings/<%= booking.bookingId %>/view" class="btn-icon btn-view" title="View booking">●</a>

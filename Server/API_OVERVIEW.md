@@ -2,32 +2,70 @@
 
 Base path: `/api`
 
+## Authentication
+
+- Protected endpoints require JWT Bearer token in header:
+  `Authorization: Bearer <token>`
+
 ## Public Endpoints
 
-- `POST /api/customers` - Creates a new customer account.✅
-- `POST /api/auth/tokens` - Logs in customer and returns JWT access token.✅
+- `POST /api/customers`
+  Register a new customer account.
 
-## Protected Endpoints (Bearer Token Required)
+- `POST /api/auth/tokens`
+  Login with customer credentials and return access token.
 
-- `DELETE /api/auth/tokens/current` - Logout acknowledgement endpoint (client should delete token locally).
-- `GET /api/health` - Quick API health check for authenticated clients.
+## Protected Endpoints
 
-- `GET /api/movies` - Returns movie list for customer browsing. ✅
-- `GET /api/movies/:id` - Returns details for one movie. ✅
-- `GET /api/movies/:id/screenings` - Returns screenings for a specific movie. ✅
+- `DELETE /api/auth/tokens/current`
+  Logout current token/session.
 
-- `GET /api/screenings` - Returns screening list (filterable in future).
-- `GET /api/screenings/:id` - Returns details for one screening.
-- `GET /api/screenings/:id/seats` - Returns seat map/status for a screening.  ✅
+- `DELETE /api/customers/me`
+  Delete the currently authenticated customer account.
 
-- `POST /api/bookings` - Creates a booking for selected screening seats.
-- `GET /api/bookings/:id` - Returns details of one booking.
-- `PATCH /api/bookings/:id` - Updates booking state (for example cancel booking).
+- `GET /api/health`
+  Authenticated API health/status check.
 
-- `GET /api/customers/me/bookings` - Returns booking history for the logged-in customer.
+- `GET /api/movies`
+  Get movie list for customer browsing.
+
+- `GET /api/movies/:id`
+  Get details of one movie.
+
+- `GET /api/movies/:id/screenings`
+  Get screenings for a specific movie.
+
+- `GET /api/screenings/:id`
+  Get details of one screening (includes ticket price).
+
+- `GET /api/screenings/:id/seats`
+  Get latest screening seat layout and sold/available seat statuses.
+
+- `POST /api/bookings`
+  Create a booking (sell one or more seats) for a screening.
+
+- `GET /api/bookings`
+  Get booking history list for the logged-in customer.
+
+- `GET /api/bookings/:id`
+  Get booking details (grouped seats) for one booking owned by logged-in customer.
 
 ## Notes
+- All endpoints return JSON via shared API helpers in `src/utils/apiResponse.js`.
 
-- API auth uses JWT Bearer tokens (`Authorization: Bearer <token>`).
-- Current API handlers are scaffolded/stubbed for several routes and will be implemented incrementally.
-- Error and success responses follow shared API response helpers in `src/utils/apiResponse.js`.
+## API Error Handling
+
+- Standard error response format:
+  `{ success: false, error: { code, message, details? } }`
+- Validation errors return `400 VALIDATION_ERROR` with clear field-level messages.
+- Authentication failures return `401 UNAUTHORIZED` (missing/invalid/expired Bearer token).
+- Missing resources return `404 NOT_FOUND`.
+- Concurrency conflict on seat booking returns `409 SEAT_CONFLICT` (seat already taken).
+- Cancelled screening booking attempts return `409 SCREENING_CANCELLED`.
+- Invalid API route returns `404 NOT_FOUND`.
+
+## Graceful Handling In App
+
+- Frontend shows friendly messages for API failures instead of crashing the page.
+- Checkout revalidates seats and shows clear conflict text (for example: seat already taken).
+- Booking pages display loading/empty/error states for failed or invalid requests.

@@ -1,6 +1,7 @@
 const { BookingSeat, BOOKING_SEAT_STATUS } = require("../models/BookingSeat");
 const Screening = require("../models/Screening");
 const Hall = require("../models/Hall");
+const { SCREENING_STATUS } = require("../config/constants");
 const { requireEntity } = require("../utils/controllerHelpers");
 const { getScreeningStartTimeBucket } = require("./screeningService");
 
@@ -36,6 +37,47 @@ function buildGroupKey(bookingSeat) {
   );
 }
 
+function isCustomerSoftDeleted(customer) {
+  if (!customer) {
+    return false;
+  }
+
+  if (customer.isActive === false) {
+    return true;
+  }
+
+  const username = String(customer.username || "").toLowerCase();
+  const email = String(customer.email || "").toLowerCase();
+
+  return (
+    username.startsWith("deleted_") || email.endsWith("@deactivated.local")
+  );
+}
+
+function formatCustomerForAdmin(customer) {
+  if (!customer) {
+    return {
+      customerName: "Guest",
+      customerEmail: "",
+      customerDeleted: false,
+    };
+  }
+
+  if (isCustomerSoftDeleted(customer)) {
+    return {
+      customerName: "Deleted User",
+      customerEmail: "",
+      customerDeleted: true,
+    };
+  }
+
+  return {
+    customerName: customer.username || customer.email || "Guest",
+    customerEmail: customer.email || "",
+    customerDeleted: false,
+  };
+}
+
 function toBookingSummaryRows(seatDocs) {
   const grouped = new Map();
 
@@ -49,14 +91,21 @@ function toBookingSummaryRows(seatDocs) {
     );
 
     if (!grouped.has(key)) {
+      const customerInfo = formatCustomerForAdmin(seatDoc?.customer);
       grouped.set(key, {
         bookingId: String(seatDoc._id),
-        customerName:
-          seatDoc?.customer?.username || seatDoc?.customer?.email || "Guest",
-        customerEmail: seatDoc?.customer?.email || "",
+        customerName: customerInfo.customerName,
+        customerEmail: customerInfo.customerEmail,
+        customerDeleted: customerInfo.customerDeleted,
         movieTitle: seatDoc?.screening?.movie?.title || "Unknown Movie",
         screeningDateTime: seatDoc?.screening?.startAt || null,
         hallName: seatDoc?.screening?.hall?.name || "Unknown Hall",
+        screeningStatus: seatDoc?.screening?.status || "",
+        cancellationReason: seatDoc?.screening?.cancellationReason || "",
+        transactionStatus:
+          seatDoc?.screening?.status === SCREENING_STATUS.CANCELLED
+            ? "refunded"
+            : "completed",
         hallId,
         screeningId,
         seats: [],
@@ -144,7 +193,7 @@ function filterBookingRows(rows, filters) {
       return false;
     }
 
-    if (!matchesDate(row.screeningDateTime, filters.date)) {
+    if (!matchesDate(row.createdAt, filters.date)) {
       return false;
     }
 
@@ -167,10 +216,10 @@ async function loadBookingsPageOptions() {
 
 async function getBookingSeatRows() {
   const seatDocs = await BookingSeat.find({})
-    .populate({ path: "customer", select: "username email" })
+    .populate({ path: "customer", select: "username email isActive" })
     .populate({
       path: "screening",
-      select: "movie hall startAt",
+      select: "movie hall startAt status cancellationReason",
       populate: [
         { path: "movie", select: "title" },
         { path: "hall", select: "name" },
@@ -189,7 +238,7 @@ async function getCustomerBookingHistory(customerId) {
   })
     .populate({
       path: "screening",
-      select: "movie hall startAt",
+      select: "movie hall startAt status cancellationReason",
       populate: [
         { path: "movie", select: "title" },
         { path: "hall", select: "name hallType" },
@@ -209,7 +258,11 @@ async function getCustomerBookingHistory(customerId) {
     seats: row.seats,
     totalPaid: row.totalPaid,
     createdAt: row.createdAt,
-    status: BOOKING_SEAT_STATUS.SOLD,
+    status:
+      row.screeningStatus === SCREENING_STATUS.CANCELLED
+        ? SCREENING_STATUS.CANCELLED
+        : BOOKING_SEAT_STATUS.SOLD,
+    cancellationReason: row.cancellationReason || "",
   }));
 }
 
@@ -268,10 +321,10 @@ async function getBookingDetailBySeatId(bookingSeatId) {
     "Booking",
     {
       populate: [
-        { path: "customer", select: "username email" },
+        { path: "customer", select: "username email isActive" },
         {
           path: "screening",
-          select: "movie hall startAt",
+          select: "movie hall startAt status cancellationReason",
           populate: [
             { path: "movie", select: "title" },
             { path: "hall", select: "name hallType" },
@@ -314,20 +367,35 @@ async function getBookingDetailBySeatId(bookingSeatId) {
       : earliest;
   }, null);
 
+  const customerInfo = formatCustomerForAdmin(representativeSeat?.customer);
+  const contactName = String(representativeSeat?.contactName || "").trim();
+  const contactMobile = String(representativeSeat?.contactMobile || "").trim();
+  const contactEmail = String(representativeSeat?.contactEmail || "").trim();
+  const isScreeningCancelled =
+    representativeSeat?.screening?.status === SCREENING_STATUS.CANCELLED;
+  const originalTotalPaid = totalPaid;
+  const refundedAmount = isScreeningCancelled ? originalTotalPaid : 0;
+  const netTotalPaid = isScreeningCancelled ? 0 : originalTotalPaid;
+  const transactionStatus = isScreeningCancelled ? "refunded" : "completed";
+
   return {
     bookingId: String(representativeSeat._id),
-    customerName:
-      representativeSeat?.customer?.username ||
-      representativeSeat?.customer?.email ||
-      "Guest",
-    customerEmail: representativeSeat?.customer?.email || "",
+    customerName: contactName || customerInfo.customerName,
+    customerEmail: contactEmail || customerInfo.customerEmail,
+    customerMobile: contactMobile,
+    customerDeleted: customerInfo.customerDeleted,
     movieTitle: representativeSeat?.screening?.movie?.title || "Unknown Movie",
     screeningDateTime: representativeSeat?.screening?.startAt || null,
     hallName: representativeSeat?.screening?.hall?.name || "Unknown Hall",
     hallType: representativeSeat?.screening?.hall?.hallType || "",
     seats: seatNumbers,
-    totalPaid,
-    status: representativeSeat.status,
+    totalPaid: netTotalPaid,
+    originalTotalPaid,
+    refundedAmount,
+    isRefunded: isScreeningCancelled,
+    refundReason: representativeSeat?.screening?.cancellationReason || "",
+    status: transactionStatus,
+    transactionStatus,
     createdAt,
   };
 }

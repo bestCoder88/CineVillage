@@ -138,6 +138,17 @@ async function deleteHallWithRules(hallId) {
   return { deleted: Boolean(hall), reason: null, hall };
 }
 
+async function hasFutureScreeningsForHall(hallId, now = new Date()) {
+  const futureScreening = await Screening.findOne({
+    hall: hallId,
+    startAt: { $gt: now },
+  })
+    .select("_id")
+    .lean();
+
+  return Boolean(futureScreening);
+}
+
 function getHallTypeOptions() {
   return HALL_TYPES;
 }
@@ -150,5 +161,6 @@ module.exports = {
   calculateWheelchairSeats,
   loadSeatPlans,
   resolveAssignableSeatPlan,
+  hasFutureScreeningsForHall,
   deleteHallWithRules,
 };

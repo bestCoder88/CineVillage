@@ -133,11 +133,13 @@
       </td>
       <td class="action-buttons">
         <a href="/screenings/<%= screening._id %>/view" class="btn-icon btn-view" title="View">●</a>
-        <% if (!screening.isCompleted) { %>
+        <% if (!screening.isCompleted && !screening.isCancelled) { %>
           <a href="/screenings/<%= screening._id %>/edit" class="btn-icon btn-edit" title="Edit">✎</a>
-          <form method="POST" action="/screenings/<%= screening._id %>/delete?tab=<%= filters.tab %><%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="inline-form">
+          <form method="POST" action="/screenings/<%= screening._id %>/delete?tab=<%= filters.tab %><%= filters.hallId ? `&hallId=${filters.hallId}` : '' %><%= filters.date ? `&date=${filters.date}` : '' %><%= filters.q ? `&q=${encodeURIComponent(filters.q)}` : '' %>" class="inline-form js-screening-delete-form" data-sold-seats-count="<%= screening.soldSeatsCount || 0 %>">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-            <button type="submit" class="btn-icon btn-delete" onclick="return confirm('Delete this screening?')" title="Delete">×</button>
+            <input type="hidden" name="action" value="hard-delete" class="js-screening-delete-action" />
+            <input type="hidden" name="cancellationReason" value="" class="js-screening-cancellation-reason" />
+            <button type="submit" class="btn-icon btn-delete js-delete-screening" title="Delete" data-screening-id="<%= screening._id %>" data-sold-seats-count="<%= screening.soldSeatsCount || 0 %>">×</button>
           </form>
         <% } else { %>
           <span class="completed-actions">Locked</span>
@@ -149,5 +151,111 @@
 </table>
 </div>
 <% } %>
+
+<div id="screening-cancel-modal" class="screening-modal" hidden>
+  <div class="screening-modal__backdrop"></div>
+  <div class="screening-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="screening-cancel-modal-title">
+    <h3 id="screening-cancel-modal-title">Cancel Screening</h3>
+    <p id="screening-cancel-modal-message"></p>
+    <label for="screening-cancel-reason" class="filter-label">Cancellation Reason</label>
+    <textarea id="screening-cancel-reason" rows="4" class="filter-input" placeholder="Required reason" maxlength="300"></textarea>
+    <div class="screening-modal__actions">
+      <button type="button" class="btn btn-secondary" id="screening-cancel-modal-close">Back</button>
+      <button type="button" class="btn" id="screening-cancel-modal-confirm">Confirm Cancellation</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .screening-modal[hidden] { display: none; }
+  .screening-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+  }
+  .screening-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+  }
+  .screening-modal__dialog {
+    position: relative;
+    z-index: 1;
+    width: min(560px, calc(100% - 2rem));
+    background: #fff;
+    border-radius: 10px;
+    padding: 1rem;
+    border: 1px solid #e5e7eb;
+  }
+  .screening-modal__dialog h3 { margin-top: 0; }
+  .screening-modal__actions {
+    margin-top: 0.8rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+</style>
+
+<script>
+  (function () {
+    const modal = document.getElementById("screening-cancel-modal");
+    if (!modal) return;
+
+    const message = document.getElementById("screening-cancel-modal-message");
+    const reasonInput = document.getElementById("screening-cancel-reason");
+    const closeBtn = document.getElementById("screening-cancel-modal-close");
+    const confirmBtn = document.getElementById("screening-cancel-modal-confirm");
+    let activeForm = null;
+
+    function closeModal() {
+      modal.hidden = true;
+      activeForm = null;
+      if (reasonInput) reasonInput.value = "";
+    }
+
+    document.querySelectorAll(".js-delete-screening").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        const form = button.closest("form");
+        if (!form) return;
+
+        const soldSeatsCount = Number(button.dataset.soldSeatsCount || "0");
+
+        if (soldSeatsCount <= 0) {
+          const confirmed = window.confirm("Delete this screening?");
+          if (!confirmed) {
+            event.preventDefault();
+          }
+          return;
+        }
+
+        event.preventDefault();
+        activeForm = form;
+        message.textContent = `${soldSeatsCount} seats have already been sold for this screening.`;
+        modal.hidden = false;
+      });
+    });
+
+    closeBtn.addEventListener("click", closeModal);
+
+    modal.querySelector(".screening-modal__backdrop").addEventListener("click", closeModal);
+
+    confirmBtn.addEventListener("click", () => {
+      if (!activeForm) return;
+      const reason = String(reasonInput.value || "").trim();
+      if (!reason) {
+        window.alert("Please provide a cancellation reason.");
+        return;
+      }
+
+      const actionInput = activeForm.querySelector(".js-screening-delete-action");
+      const reasonHiddenInput = activeForm.querySelector(".js-screening-cancellation-reason");
+      if (actionInput) actionInput.value = "cancel-screening";
+      if (reasonHiddenInput) reasonHiddenInput.value = reason;
+      activeForm.submit();
+    });
+  })();
+</script>
 
 <%- include("../partials/app-layout-end") %>

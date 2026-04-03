@@ -3,7 +3,6 @@ const screeningApiController = require("../../controllers/api/screeningApiContro
 
 const router = express.Router();
 
-router.get("/", screeningApiController.listScreenings);
 router.get("/:id", screeningApiController.getScreeningById);
 router.get("/:id/seats", screeningApiController.getScreeningSeats);
 

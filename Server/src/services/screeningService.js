@@ -1,9 +1,11 @@
 const Screening = require("../models/Screening");
 const Movie = require("../models/Movie");
 const Hall = require("../models/Hall");
-const { MOVIE_STATUS } = require("../config/constants");
+const { BookingSeat, BOOKING_SEAT_STATUS } = require("../models/BookingSeat");
+const { MOVIE_STATUS, SCREENING_STATUS } = require("../config/constants");
 const {
   getOperationConfig,
+  getTicketPriceByHallType,
   validateScreeningWithinOperatingHours,
 } = require("./operationsService");
 
@@ -227,6 +229,7 @@ async function getTodayOverview(hallId, now) {
   endOfToday.setHours(23, 59, 59, 999);
 
   const todayOverviewQuery = {
+    status: { $ne: SCREENING_STATUS.CANCELLED },
     $and: [
       { startAt: { $lte: endOfToday } },
       { endAt: { $gte: startOfToday } },
@@ -263,6 +266,7 @@ async function getMaintenanceScreenings(now) {
 
   const maintenanceScreenings = await Screening.find({
     hall: { $in: maintenanceHallIds },
+    status: { $ne: SCREENING_STATUS.CANCELLED },
     endAt: { $gte: now },
   })
     .populate("movie", "title")
@@ -281,6 +285,7 @@ async function getScreeningsWithFilters({
   tab,
   searchTerm,
   now,
+  includeCancelled = true,
 }) {
   const { query, selectedTab } = buildScreeningQuery({
     hallId,
@@ -291,6 +296,10 @@ async function getScreeningsWithFilters({
 
   if (movieId) {
     query.movie = movieId;
+  }
+
+  if (!includeCancelled) {
+    query.status = { $ne: SCREENING_STATUS.CANCELLED };
   }
 
   await addSearchConditions(query, searchTerm);
@@ -309,6 +318,10 @@ async function getScreeningsWithFilters({
 
 // Enrich screenings with computed display fields for the view
 function getScreeningDisplayStatus(screening, now = new Date()) {
+  if (screening?.status === SCREENING_STATUS.CANCELLED) {
+    return "Cancelled";
+  }
+
   const startAtDate = new Date(screening?.startAt);
   const endAtDate = new Date(screening?.endAt);
   const nowDate = new Date(now);
@@ -346,13 +359,18 @@ function enrichScreeningsForDisplay(screenings, now) {
     const status = getScreeningDisplayStatus(screening, now);
 
     const isCompleted = status === "Completed";
+    const isCancelled = status === "Cancelled";
     const movieArchived = screening.movie?.status === "Archived";
     const hallMaintenance = screening.hall?.underMaintenance;
     const scheduledDurationMins = Math.round((endAtDate - startAtDate) / 60000);
 
     // Build remark
     let remark = "-";
-    if (movieArchived && hallMaintenance) {
+    if (isCancelled && screening.cancellationReason) {
+      remark = `Cancelled: ${screening.cancellationReason}`;
+    } else if (isCancelled) {
+      remark = "Cancelled";
+    } else if (movieArchived && hallMaintenance) {
       remark = "Action needed: Movie archived; Hall under maintenance";
     } else if (movieArchived) {
       remark = "Action needed: Movie archived";
@@ -360,10 +378,12 @@ function enrichScreeningsForDisplay(screenings, now) {
       remark = "Action needed: Hall under maintenance";
     }
 
-    const hasOperationalIssue = movieArchived || hallMaintenance;
+    const hasOperationalIssue = movieArchived || hallMaintenance || isCancelled;
 
     // Determine row CSS class
-    const rowClass = isCompleted
+    const rowClass = isCancelled
+      ? "screening-row-completed"
+      : isCompleted
       ? "screening-row-completed"
       : hasOperationalIssue
         ? "screening-row-issue"
@@ -373,12 +393,66 @@ function enrichScreeningsForDisplay(screenings, now) {
       ...(screening.toObject ? screening.toObject() : screening),
       displayStatus: status,
       isCompleted,
+      isCancelled,
       scheduledDurationMins,
       remark,
       hasOperationalIssue,
       rowClass,
     };
   });
+}
+
+async function countSoldSeatsForScreening(screeningId) {
+  return BookingSeat.countDocuments({
+    screening: screeningId,
+    status: BOOKING_SEAT_STATUS.SOLD,
+  });
+}
+
+async function appendSoldSeatCounts(screenings = []) {
+  const normalized = Array.isArray(screenings) ? screenings : [];
+  const screeningIds = normalized.map((item) => item._id).filter(Boolean);
+
+  if (screeningIds.length === 0) {
+    return normalized;
+  }
+
+  const grouped = await BookingSeat.aggregate([
+    {
+      $match: {
+        screening: { $in: screeningIds },
+        status: BOOKING_SEAT_STATUS.SOLD,
+      },
+    },
+    {
+      $group: {
+        _id: "$screening",
+        soldSeatsCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const soldCountByScreeningId = new Map(
+    grouped.map((entry) => [String(entry._id), Number(entry.soldSeatsCount || 0)]),
+  );
+
+  return normalized.map((screening) => ({
+    ...(screening.toObject ? screening.toObject() : screening),
+    soldSeatsCount: soldCountByScreeningId.get(String(screening._id)) || 0,
+  }));
+}
+
+async function cancelScreeningWithReason(screeningId, reason) {
+  const trimmedReason = String(reason || "").trim();
+  return Screening.findByIdAndUpdate(
+    screeningId,
+    {
+      status: SCREENING_STATUS.CANCELLED,
+      cancellationReason: trimmedReason,
+      cancelledAt: new Date(),
+    },
+    { new: true, runValidators: true },
+  );
 }
 
 // Check if a screening is currently ongoing.
@@ -388,16 +462,13 @@ function isScreeningOngoing(screening, now = new Date()) {
   return startAtDate <= now && endAtDate > now;
 }
 
-function getPriceByHallType(hallType) {
-  switch (hallType) {
-    case "IMAX":
-      return 15;
-    case "Premium":
-      return 20;
-    case "Standard":
-    default:
-      return 10;
-  }
+async function getPriceByHallType(hallType) {
+  const operationConfig = await getOperationConfig();
+  return getTicketPriceByHallType(operationConfig.ticketPricing, hallType);
+}
+
+function getPriceByHallTypeWithConfig(hallType, ticketPricing) {
+  return getTicketPriceByHallType(ticketPricing, hallType);
 }
 
 function buildSeatLayoutSnapshot(seatRows = []) {
@@ -434,6 +505,15 @@ function buildSeatStatuses(seatRows = [], soldSeatNumbers = []) {
   });
 }
 
+async function hasSoldSeatsForScreening(screeningId) {
+  const soldCount = await BookingSeat.countDocuments({
+    screening: screeningId,
+    status: BOOKING_SEAT_STATUS.SOLD,
+  });
+
+  return soldCount > 0;
+}
+
 module.exports = {
   validateScreeningSchedule,
   loadMoviesAndHalls,
@@ -449,6 +529,12 @@ module.exports = {
   getScreeningStartTimeBucket,
   isScreeningOngoing,
   getPriceByHallType,
+  getPriceByHallTypeWithConfig,
   buildSeatLayoutSnapshot,
   buildSeatStatuses,
+  hasSoldSeatsForScreening,
+  countSoldSeatsForScreening,
+  appendSoldSeatCounts,
+  cancelScreeningWithReason,
+  SCREENING_STATUS,
 };

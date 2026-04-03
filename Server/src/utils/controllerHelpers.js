@@ -5,9 +5,11 @@ const mongoose = require("mongoose");
  * Works with Express global error handler.
  */
 class HttpError extends Error {
-  constructor(statusCode, message) {
+  constructor(statusCode, message, code = null) {
     super(message);
     this.status = statusCode;
+    this.code =
+      code || (statusCode === 404 ? "NOT_FOUND" : "HTTP_ERROR");
     this.name = "HttpError";
   }
 }
@@ -37,7 +39,7 @@ function asyncHandler(fn) {
  */
 async function requireEntity(Model, id, entityName, { populate } = {}) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    throw new HttpError(404, `${entityName} not found`);
+    throw new HttpError(404, `${entityName} not found`, "NOT_FOUND");
   }
 
   let query = Model.findById(id);
@@ -47,7 +49,7 @@ async function requireEntity(Model, id, entityName, { populate } = {}) {
 
   const doc = await query;
   if (!doc) {
-    throw new HttpError(404, `${entityName} not found`);
+    throw new HttpError(404, `${entityName} not found`, "NOT_FOUND");
   }
 
   return doc;

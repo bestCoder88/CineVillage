@@ -1,6 +1,6 @@
 const Movie = require("../models/Movie");
 const Screening = require("../models/Screening");
-const { MOVIE_STATUS } = require("../config/constants");
+const { MOVIE_STATUS, SCREENING_STATUS } = require("../config/constants");
 
 const ARCHIVE_BLOCKED_MESSAGE =
   "Cannot archive this movie. It has scheduled screenings in the future. Please remove all future screenings first.";
@@ -18,7 +18,13 @@ async function getMoviesWithActiveScreenings(query = {}) {
   // Avoid running aggregate if no movies found
   if (movieIds.length > 0) {
     const activeScreeningCounts = await Screening.aggregate([
-      { $match: { movie: { $in: movieIds }, endAt: { $gte: now } } },
+      {
+        $match: {
+          movie: { $in: movieIds },
+          endAt: { $gte: now },
+          status: { $ne: SCREENING_STATUS.CANCELLED },
+        },
+      },
       { $group: { _id: "$movie", count: { $sum: 1 } } },
     ]);
 
@@ -64,6 +70,7 @@ async function validateMovieLifecycleTransition({
   const futureScreening = await Screening.exists({
     movie: movieId,
     startAt: { $gte: new Date() },
+    status: { $ne: SCREENING_STATUS.CANCELLED },
   });
 
   if (!futureScreening) {
@@ -88,6 +95,7 @@ async function validateDurationChange({
   const activeOrUpcomingScreening = await Screening.exists({
     movie: movieId,
     endAt: { $gt: new Date() },
+    status: { $ne: SCREENING_STATUS.CANCELLED },
   });
 
   if (!activeOrUpcomingScreening) {

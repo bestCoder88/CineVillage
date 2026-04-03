@@ -7,10 +7,12 @@ const {
 const {
   getMoviesWithActiveScreenings,
 } = require("../../services/movieService");
+const { MOVIE_STATUS } = require("../../config/constants");
 const {
   getScreeningsWithFilters,
-  getPriceByHallType,
+  getPriceByHallTypeWithConfig,
 } = require("../../services/screeningService");
+const { getOperationConfig } = require("../../services/operationsService");
 
 function buildPosterUrl(baseUrl, posterImage) {
   const value = String(posterImage || "").trim();
@@ -50,7 +52,11 @@ exports.listMovies = asyncHandler(async (req, res) => {
   const baseUrl = `${req.protocol}://${req.get("host")}`;
 
   try {
-    const movies = await getMoviesWithActiveScreenings();
+    const movies = await getMoviesWithActiveScreenings({
+      status: {
+        $in: [MOVIE_STATUS.NOW_SHOWING, MOVIE_STATUS.COMING_SOON],
+      },
+    });
     const moviesWithPosterUrl = movies.map((movie) =>
       toApiMovie(movie, baseUrl),
     );
@@ -90,7 +96,9 @@ exports.getMovieScreenings = asyncHandler(async (req, res) => {
     tab: "upcoming",
     searchTerm: "",
     now,
+    includeCancelled: false,
   });
+  const operationConfig = await getOperationConfig();
 
   const normalized = screenings
     .map((screening) => {
@@ -99,7 +107,10 @@ exports.getMovieScreenings = asyncHandler(async (req, res) => {
         startAt: new Date(screening.startAt),
         endAt: new Date(screening.endAt),
         status: "upcoming",
-        price: getPriceByHallType(screening.hall?.hallType),
+        price: getPriceByHallTypeWithConfig(
+          screening.hall?.hallType,
+          operationConfig.ticketPricing,
+        ),
         hall: screening.hall
           ? {
               id: String(screening.hall._id),

@@ -36,6 +36,22 @@ const bookingSeatSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    contactName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    contactMobile: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    contactEmail: {
+      type: String,
+      default: "",
+      trim: true,
+      lowercase: true,
+    },
   },
   {
     timestamps: true,
