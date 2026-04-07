@@ -1,3 +1,5 @@
+const { getPasswordValidationErrors } = require("./passwordPolicy");
+
 function normalizeString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -170,8 +172,8 @@ function validateCustomerRegisterInput(input = {}) {
 
   if (!password) {
     errors.push("Password is required.");
-  } else if (password.length < 6) {
-    errors.push("Password must be at least 6 characters.");
+  } else {
+    errors.push(...getPasswordValidationErrors(password));
   }
 
   return {

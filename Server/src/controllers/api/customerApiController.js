@@ -15,6 +15,7 @@ function mapCustomerApiError(res, error) {
   throw error;
 }
 
+// Let a logged-in customer delete/deactivate their own account
 exports.deleteMe = asyncHandler(async (req, res) => {
   const customerId = req.apiCustomer?.id;
   if (!customerId) {

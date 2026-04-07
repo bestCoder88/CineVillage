@@ -27,7 +27,7 @@ function normalizeContactField(value) {
   return String(value || "").trim();
 }
 
-// normalise seat number
+// Normalizes and deduplicates submitted seat numbers for validation and conflict checks.
 function normalizeSeatNumbers(inputSeatNumbers) {
   if (!Array.isArray(inputSeatNumbers)) {
     return { seatNumbers: [], hasDuplicates: false };
@@ -45,6 +45,7 @@ function normalizeSeatNumbers(inputSeatNumbers) {
   };
 }
 
+// Builds a time-window query to group all seats created in one booking.
 function buildBookingGroupQuery(representativeSeat) {
   const centerTime = new Date(representativeSeat.createdAt).getTime();
 
@@ -59,6 +60,7 @@ function buildBookingGroupQuery(representativeSeat) {
   };
 }
 
+// Validates payload, claims seats atomically, and finalizes a sold booking.
 exports.createBooking = asyncHandler(async (req, res) => {
   const screeningId = String(req.body?.screeningId || "").trim();
   const fullName = normalizeContactField(req.body?.fullName);
@@ -249,6 +251,7 @@ exports.createBooking = asyncHandler(async (req, res) => {
   }
 });
 
+// Returns the authenticated customer's booking history filtered by tab.
 exports.listMyBookings = asyncHandler(async (req, res) => {
   const customerId = req.apiCustomer?.id;
   if (!customerId) {
@@ -275,6 +278,7 @@ exports.listMyBookings = asyncHandler(async (req, res) => {
   });
 });
 
+// Returns one booking detail
 exports.getBookingById = asyncHandler(async (req, res) => {
   const bookingSeatId = String(req.params.id || "").trim();
   if (!mongoose.Types.ObjectId.isValid(bookingSeatId)) {

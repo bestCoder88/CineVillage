@@ -12,6 +12,7 @@ import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { formatDateTime } from "../../../lib/date";
 import { MAX_SEATS_PER_BOOKING } from "../../../config/constants";
+import { useAuth } from "../../../hooks/useAuth";
 import "../styles/booking-payment.css";
 
 function isValidId(value) {
@@ -110,6 +111,7 @@ export default function BookingPaymentPage() {
   const { screeningId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { currentCustomer } = useAuth();
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -127,6 +129,24 @@ export default function BookingPaymentPage() {
   );
 
   const screening = payload?.screening || payload || null;
+
+  useEffect(() => {
+    const profileName = String(currentCustomer?.username || "").trim();
+    const profileMobile = String(currentCustomer?.phoneNumber || "").trim();
+    const profileEmail = String(currentCustomer?.email || "").trim();
+
+    if (profileName) {
+      setFullName((prev) => (prev.trim() ? prev : profileName));
+    }
+
+    if (profileMobile) {
+      setMobile((prev) => (prev.trim() ? prev : profileMobile));
+    }
+
+    if (profileEmail) {
+      setEmail((prev) => (prev.trim() ? prev : profileEmail));
+    }
+  }, [currentCustomer]);
 
   useEffect(() => {
     if (!isValidId(screeningId)) {
@@ -188,7 +208,7 @@ export default function BookingPaymentPage() {
     setSubmitError("");
     setSeatValidationError("");
 
-//     second real-time revalidation right before booking submit:
+//  second real-time revalidation right before booking submit:
 // fetches latest seats again and blocks stale checkout
     try {
       const latestSeatsResponse = await fetchScreeningSeats(screeningId);

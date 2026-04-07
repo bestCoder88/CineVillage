@@ -3,7 +3,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { useAuth } from "../../../hooks/useAuth";
-import { validateLogin, validateSignup } from "../schemas/authSchemas";
+import {
+  PASSWORD_REQUIREMENTS,
+  evaluatePasswordRules,
+  validateLogin,
+  validateSignup,
+} from "../schemas/authSchemas";
 import "../styles/auth.css";
 
 const INITIAL_LOGIN = {
@@ -29,6 +34,7 @@ export function AuthForm({ mode = "signup" }) {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const passwordChecks = evaluatePasswordRules(values.password);
 
   function onChange(event) {
     const { name, value } = event.target;
@@ -57,7 +63,10 @@ export function AuthForm({ mode = "signup" }) {
       }
       navigate("/movies"); // Redirect to /movies after successful login/signup
     } catch (error) {
-      setSubmitError(error?.message || "Authentication failed.");
+      const apiErrors = Array.isArray(error?.details?.errors)
+        ? error.details.errors
+        : [];
+      setSubmitError(apiErrors[0] || error?.message || "Authentication failed.");
     } finally {
       setIsSubmitting(false);
     }
@@ -127,6 +136,25 @@ export function AuthForm({ mode = "signup" }) {
               error={errors.password}
               autoComplete="new-password"
             />
+            <div className="password-rules" aria-live="polite">
+              <p className="password-rules__title">Password requirements</p>
+              <ul className="password-rules__list">
+                {PASSWORD_REQUIREMENTS.map((rule) => {
+                  const passed = Boolean(passwordChecks[rule.id]);
+                  return (
+                    <li
+                      key={rule.id}
+                      className={`password-rules__item ${passed ? "is-passed" : ""}`}
+                    >
+                      <span className="password-rules__status" aria-hidden>
+                        {passed ? "✓" : "•"}
+                      </span>
+                      <span>{rule.label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </>
         ) : (
           <>

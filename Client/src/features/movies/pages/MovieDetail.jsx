@@ -10,9 +10,25 @@ function isValidMovieId(value) {
   return /^[a-f\d]{24}$/i.test(String(value || ""));
 }
 
-function parseApiDate(dateStr) {
-  const [day, month, year] = dateStr.split("/");
-  return new Date(year, month - 1, day);
+function toDateKey(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateKey(dateKey) {
+  const [year, month, day] = String(dateKey || "").split("-");
+  const parsed = new Date(Number(year), Number(month) - 1, Number(day));
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed;
 }
 
 export default function MovieDetail() {
@@ -52,9 +68,7 @@ export default function MovieDetail() {
 
         // Auto-select the first date available
         if (screeningsData.length > 0) {
-          const firstDate = new Date(
-            screeningsData[0].startAt,
-          ).toLocaleDateString();
+          const firstDate = toDateKey(screeningsData[0].startAt);
           setSelectedDate(firstDate);
         }
       })
@@ -75,15 +89,18 @@ export default function MovieDetail() {
   const groupedScreenings = useMemo(() => {
     const groups = {};
     screenings.forEach((s) => {
-      const d = new Date(s.startAt).toLocaleDateString();
-      if (!groups[d]) groups[d] = [];
-      groups[d].push(s);
+      const dateKey = toDateKey(s.startAt);
+      if (!dateKey) {
+        return;
+      }
+      if (!groups[dateKey]) groups[dateKey] = [];
+      groups[dateKey].push(s);
     });
     return groups;
   }, [screenings]);
 
   const availableDates = useMemo(
-    () => Object.keys(groupedScreenings),
+    () => Object.keys(groupedScreenings).sort(),
     [groupedScreenings],
   );
 
@@ -159,29 +176,26 @@ export default function MovieDetail() {
         <div className="date-nav-wrapper">
           <button className="nav-arrow prev">{"<"}</button>
           <div className="date-nav-list">
-            {availableDates.map((dateStr) => {
-              // 1. Parse your DD/MM/YYYY string correctly
-              const dateObj = parseApiDate(dateStr);
-
-              // 2. Check if it is today by comparing formatted strings
-              const todayStr = new Date().toLocaleDateString("en-GB"); // "28/03/2026"
-              const isToday = todayStr === dateStr;
+            {availableDates.map((dateKey) => {
+              const dateObj = parseDateKey(dateKey);
+              const todayKey = toDateKey(new Date());
+              const isToday = todayKey === dateKey;
+              const dateLabel = dateObj
+                ? dateObj.toLocaleDateString("en-GB", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  })
+                : dateKey;
 
               return (
                 <button
-                  key={dateStr}
-                  className={`date-nav-item ${selectedDate === dateStr ? "is-active" : ""}`}
-                  onClick={() => setSelectedDate(dateStr)}
+                  key={dateKey}
+                  className={`date-nav-item ${selectedDate === dateKey ? "is-active" : ""}`}
+                  onClick={() => setSelectedDate(dateKey)}
                 >
                   <span className="date-nav-label">
-                    {/* 3. Format the label: e.g., "Sat 28 Mar" */}
-                    {isToday
-                      ? "TODAY"
-                      : dateObj.toLocaleDateString("en-GB", {
-                          weekday: "short",
-                          day: "numeric",
-                          month: "short",
-                        })}
+                    {isToday ? "TODAY" : dateLabel}
                   </span>
                 </button>
               );

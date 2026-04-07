@@ -119,12 +119,16 @@ export default function BookingHistory() {
                     </div>
 
                     <div className="col-action">
-                      <Link
-                        className="btn-view"
-                        to={`/bookings/new/${booking.screeningId}/confirmation?bookingId=${booking.bookingId}`}
-                      >
-                        View Ticket
-                      </Link>
+                      {booking.status === "cancelled" ? (
+                        <span className="btn-view btn-view--disabled">Refunded</span>
+                      ) : (
+                        <Link
+                          className="btn-view"
+                          to={`/bookings/new/${booking.screeningId}/confirmation?bookingId=${booking.bookingId}`}
+                        >
+                          View Ticket
+                        </Link>
+                      )}
                     </div>
                   </div>
                   

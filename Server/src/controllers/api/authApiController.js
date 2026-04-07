@@ -22,6 +22,7 @@ function mapAuthErrorToResponse(res, error) {
   throw error;
 }
 
+// Registers a new customer account and returns auth payload on success.
 exports.register = asyncHandler(async (req, res) => {
   const { errors, data } = validateCustomerRegisterInput(req.body);
   if (errors.length > 0) {
@@ -45,6 +46,7 @@ exports.register = asyncHandler(async (req, res) => {
   }
 });
 
+// Authenticates a customer and returns an access token.
 exports.login = asyncHandler(async (req, res) => {
   const { errors, data } = validateCustomerLoginInput(req.body);
   if (errors.length > 0) {
@@ -67,6 +69,7 @@ exports.login = asyncHandler(async (req, res) => {
   }
 });
 
+// Stateless logout endpoint that tells client to clear the stored token.
 exports.logoutCurrentToken = asyncHandler(async (req, res) => {
   return success(res, {
     status: 200,

@@ -5,7 +5,7 @@ export function Header() {
   return (
     <header className="cv-header">
       <div className="cv-header__inner">
-        <Link to="/signup" className="cv-logo">
+        <Link to="#" className="cv-logo">
           {APP_NAME}
         </Link>
 

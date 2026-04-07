@@ -75,6 +75,46 @@
   font-size: 12px;
 }
 
+.password-rules {
+  margin-top: -6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.password-rules__title {
+  margin: 0 0 8px;
+  color: #b8c8da;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.password-rules__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.password-rules__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8ea4bd;
+  font-size: 12px;
+}
+
+.password-rules__item.is-passed {
+  color: #b9e5c8;
+}
+
+.password-rules__status {
+  width: 14px;
+  text-align: center;
+}
+
 .auth-form__actions {
   display: flex;
   justify-content: flex-end;

@@ -11,7 +11,7 @@ export function ProfilePage() {
     event.preventDefault();
 
     const confirmed = window.confirm(
-      "Are you sure you want to delete your account? You will need to create a new account to use the app again.",
+      "Are you sure you want to delete your account? This cannot be undone.",
     );
 
     if (!confirmed) {
@@ -34,6 +34,10 @@ export function ProfilePage() {
 
   async function handleLogout(event) {
     event.preventDefault();
+    const confirmed = window.confirm("Confirm sign out?");
+    if (!confirmed) {
+      return;
+    }
 
     try {
       await revokeCurrentAuthToken();
@@ -48,45 +52,46 @@ export function ProfilePage() {
   const username = currentCustomer?.username || "-";
   const email = currentCustomer?.email || "-";
   const phoneNumber = String(currentCustomer?.phoneNumber || "").trim();
+  const profileInitials = String(username || "U")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <section className="profile-page" aria-label="Profile page">
-      <div className="profile-shell">
-        <header className="profile-header">
-          <h1>Profile</h1>
-          {/* <p>Manage your account details and access settings.</p> */}
-        </header>
+      <div className="profile-center">
+        <div className="profile-logo" aria-hidden>
+          {profileInitials}
+        </div>
 
-        <div className="profile-card">
-          <dl className="profile-details">
-            <div className="profile-row">
-              <dt>Username</dt>
-              <dd>{username}</dd>
-            </div>
-            <div className="profile-row">
-              <dt>Email</dt>
-              <dd>{email}</dd>
-            </div>
-            {phoneNumber ? (
-              <div className="profile-row">
-                <dt>Phone Number</dt>
-                <dd>{phoneNumber}</dd>
-              </div>
-            ) : null}
-          </dl>
+        <h1 className="profile-title">Profile</h1>
 
-          <div className="profile-actions">
-            <button type="button" className="profile-btn" onClick={handleLogout}>
-              Logout
-            </button>
-            <button
-              type="button"
-              className="profile-btn profile-btn-danger"
-              onClick={handleDeleteAccount}
-            >
-              Delete Account
-            </button>
+        <section className="profile-details" aria-label="Details">
+          <h2>Details</h2>
+          <div className="profile-row">
+            <span className="profile-label">Username</span>
+            <span className="profile-value">{username}</span>
           </div>
+          <div className="profile-row">
+            <span className="profile-label">Phone Number</span>
+            <span className="profile-value">{phoneNumber || "-"}</span>
+          </div>
+          <div className="profile-row">
+            <span className="profile-label">Email</span>
+            <span className="profile-value">{email}</span>
+          </div>
+        </section>
+
+        <div className="profile-actions">
+          <button type="button" className="profile-btn" onClick={handleLogout}>
+            Log Out
+          </button>
+          <button
+            type="button"
+            className="profile-btn profile-btn-danger"
+            onClick={handleDeleteAccount}
+          >
+            Delete Account
+          </button>
         </div>
       </div>
     </section>

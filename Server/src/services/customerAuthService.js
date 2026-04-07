@@ -3,6 +3,7 @@ const Customer = require("../models/Customer");
 const { BookingSeat, BOOKING_SEAT_STATUS } = require("../models/BookingSeat");
 const { TIME, SCREENING_STATUS } = require("../config/constants");
 const { env } = require("../config/env");
+const { getPasswordValidationErrors } = require("../utils/passwordPolicy");
 
 const ACCESS_TOKEN_TTL_MS = 7 * TIME.ONE_DAY_MS;
 const ACCESS_TOKEN_TTL_SECONDS = Math.floor(ACCESS_TOKEN_TTL_MS / 1000);
@@ -92,6 +93,16 @@ async function createCustomerSession(customer) {
 async function registerCustomer({ username, email, password, phoneNumber = "" }) {
   const normalizedUsername = normalizeLogin(username);
   const normalizedEmail = normalizeEmail(email);
+  const passwordErrors = getPasswordValidationErrors(password);
+
+  if (passwordErrors.length > 0) {
+    throw createAuthError({
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: "Password does not meet security requirements.",
+      details: { errors: passwordErrors },
+    });
+  }
 
   const existingCustomer = await Customer.findOne({
     $or: [{ username: normalizedUsername }, { email: normalizedEmail }],

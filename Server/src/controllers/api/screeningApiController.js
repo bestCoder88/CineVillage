@@ -14,6 +14,7 @@ const {
   getActivePendingSeatNumbers,
 } = require("../../services/seatReservationService");
 
+// Returns a screening detail payload unless the screening is cancelled.
 exports.getScreeningById = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening", {
     populate: ["movie", "hall"],
@@ -52,6 +53,7 @@ exports.getScreeningById = asyncHandler(async (req, res) => {
   });
 });
 
+// Returns seat layout and live availability for a screening checkout flow.
 exports.getScreeningSeats = asyncHandler(async (req, res) => {
   const screening = await requireEntity(Screening, req.params.id, "Screening", {
     populate: [

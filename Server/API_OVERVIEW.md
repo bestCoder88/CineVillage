@@ -23,9 +23,6 @@ Base path: `/api`
 - `DELETE /api/customers/me`
   Delete the currently authenticated customer account.
 
-- `GET /api/health`
-  Authenticated API health/status check.
-
 - `GET /api/movies`
   Get movie list for customer browsing.
 
@@ -64,8 +61,4 @@ Base path: `/api`
 - Cancelled screening booking attempts return `409 SCREENING_CANCELLED`.
 - Invalid API route returns `404 NOT_FOUND`.
 
-## Graceful Handling In App
 
-- Frontend shows friendly messages for API failures instead of crashing the page.
-- Checkout revalidates seats and shows clear conflict text (for example: seat already taken).
-- Booking pages display loading/empty/error states for failed or invalid requests.

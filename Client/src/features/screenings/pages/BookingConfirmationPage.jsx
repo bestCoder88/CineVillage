@@ -4,6 +4,10 @@ import { fetchBookingById } from "../../../api/fetchBookings";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
 import { formatDateTime } from "../../../lib/date";
+import {
+  buildCalendarEvent,
+  buildGoogleCalendarUrl,
+} from "../../../lib/calendar";
 import "../styles/booking-confirmation.css";
 
 function isValidId(value) {
@@ -65,6 +69,20 @@ export default function BookingConfirmationPage() {
   if (loading) return <Loading />;
   if (error) return <ErrorMessage message={error} />;
   if (!booking) return <ErrorMessage message="Booking not found." />;
+
+  const movieTitle = booking.screening?.movie?.title || "Movie";
+  const hallName = booking.screening?.hall?.name || "Cinema Hall";
+  const seatText =
+    Array.isArray(booking.seatNumbers) && booking.seatNumbers.length
+      ? booking.seatNumbers.join(", ")
+      : "TBC";
+  const calendarEvent = buildCalendarEvent({
+    title: `${movieTitle} - CineVillage`,
+    startAt: booking.screening?.startAt,
+    description: `Booking ID: ${booking.bookingId || "-"}\nSeats: ${seatText}`,
+    location: `${hallName}, CineVillage`,
+  });
+  const googleCalendarUrl = buildGoogleCalendarUrl(calendarEvent);
 
   return (
     <section className="booking-confirmation-page">
@@ -129,6 +147,16 @@ export default function BookingConfirmationPage() {
           >
             Back to Home
           </Link>
+          {googleCalendarUrl ? (
+            <a
+              href={googleCalendarUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="confirmation-btn confirmation-btn--muted"
+            >
+              Add to Google Calendar
+            </a>
+          ) : null}
         </div>
       </div>
     </section>

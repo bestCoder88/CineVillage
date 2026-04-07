@@ -31,6 +31,7 @@ function buildPosterUrl(baseUrl, posterImage) {
   return `${baseUrl}/uploads/posters/${value}`;
 }
 
+// Normalizes a movie value to a plain object and returns a new API-friendly movie object
 function toApiMovie(movie, baseUrl) {
   const normalizedMovie = movie && movie.toObject ? movie.toObject() : movie;
   return {
@@ -48,6 +49,7 @@ function parseLimit(rawLimit, fallback = 50, min = 1, max = 200) {
   return Math.max(min, Math.min(max, Math.floor(parsed)));
 }
 
+// Returns active movies with normalized poster URLs
 exports.listMovies = asyncHandler(async (req, res) => {
   const baseUrl = `${req.protocol}://${req.get("host")}`;
 
@@ -73,6 +75,7 @@ exports.listMovies = asyncHandler(async (req, res) => {
   }
 });
 
+// Returns one movie by id with API-ready poster URL.
 exports.getMovieById = asyncHandler(async (req, res) => {
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   const movie = await requireEntity(Movie, req.params.id, "Movie");
@@ -83,6 +86,7 @@ exports.getMovieById = asyncHandler(async (req, res) => {
   });
 });
 
+// Returns upcoming screenings for a movie with computed ticket prices.
 exports.getMovieScreenings = asyncHandler(async (req, res) => {
   const now = new Date();
   const safeLimit = parseLimit(req.query.limit);
