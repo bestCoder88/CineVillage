@@ -4,10 +4,12 @@ const Screening = require("../models/Screening");
 const RESERVATION_TTL_MS = 60 * 1000;
 const CLEANUP_INTERVAL_MS = 30 * 1000;
 
+// Normalizes a single seat label to a canonical uppercase value.
 function normalizeSeatNumber(value) {
   return String(value || "").trim().toUpperCase();
 }
 
+// Normalizes, deduplicates, and removes empty seat labels from a list.
 function normalizeSeatNumbers(values) {
   if (!Array.isArray(values)) {
     return [];
@@ -16,6 +18,7 @@ function normalizeSeatNumbers(values) {
   return [...new Set(values.map(normalizeSeatNumber).filter(Boolean))];
 }
 
+// Generates a unique token used to identify a temporary reservation hold.
 function generateReservationToken() {
   if (typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -24,6 +27,7 @@ function generateReservationToken() {
   return crypto.randomBytes(16).toString("hex");
 }
 
+// Returns all seat numbers that are currently held by unexpired reservations.
 function getActivePendingSeatNumbers(screening, now = new Date()) {
   const rows = Array.isArray(screening?.pendingSeatReservations)
     ? screening.pendingSeatReservations
@@ -37,6 +41,7 @@ function getActivePendingSeatNumbers(screening, now = new Date()) {
     .flatMap((reservation) => normalizeSeatNumbers(reservation?.seatNumbers || []));
 }
 
+// Removes expired pending reservations from all screenings.
 async function cleanupExpiredSeatReservations(now = new Date()) {
   const result = await Screening.updateMany(
     { "pendingSeatReservations.expiresAt": { $lte: now } },
@@ -52,6 +57,7 @@ async function cleanupExpiredSeatReservations(now = new Date()) {
   return Number(result?.modifiedCount || 0);
 }
 
+// Atomically claims a set of seats as a temporary reservation hold.
 async function claimSeatsAtomically({
   screeningId,
   seatNumbers,
@@ -118,6 +124,7 @@ async function claimSeatsAtomically({
   };
 }
 
+// Releases a specific temporary reservation token from a screening.
 async function releaseSeatReservation({ screeningId, token }) {
   if (!token) {
     return;
@@ -135,6 +142,7 @@ async function releaseSeatReservation({ screeningId, token }) {
   );
 }
 
+// Converts a temporary reservation into sold seats and clears the hold token.
 async function finalizeSeatReservation({
   screeningId,
   token,
@@ -160,6 +168,7 @@ async function finalizeSeatReservation({
   );
 }
 
+// Starts a background timer that periodically clears expired reservations.
 function startExpiredSeatReservationCleanupJob({
   intervalMs = CLEANUP_INTERVAL_MS,
 } = {}) {
@@ -189,4 +198,3 @@ module.exports = {
   finalizeSeatReservation,
   startExpiredSeatReservationCleanupJob,
 };
-

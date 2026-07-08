@@ -5,10 +5,12 @@ const { SCREENING_STATUS } = require("../config/constants");
 const { requireEntity } = require("../utils/controllerHelpers");
 const { getScreeningStartTimeBucket } = require("./screeningService");
 
+// Trims query input and guarantees a string value.
 function normalizeQueryString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Normalizes booking filter values from raw query params.
 function buildBookingFilters(query = {}) {
   return {
     customerQuery: normalizeQueryString(query.customer),
@@ -19,6 +21,7 @@ function buildBookingFilters(query = {}) {
   };
 }
 
+// Builds a stable grouping key for seats that belong to one booking transaction.
 function buildGroupKey(bookingSeat) {
   const screeningId = String(
     bookingSeat?.screening?._id || bookingSeat?.screening || "",
@@ -37,6 +40,7 @@ function buildGroupKey(bookingSeat) {
   );
 }
 
+// Detects whether a customer record represents a soft-deleted account.
 function isCustomerSoftDeleted(customer) {
   if (!customer) {
     return false;
@@ -54,6 +58,7 @@ function isCustomerSoftDeleted(customer) {
   );
 }
 
+// Converts customer data into admin-safe display fields.
 function formatCustomerForAdmin(customer) {
   if (!customer) {
     return {
@@ -78,6 +83,7 @@ function formatCustomerForAdmin(customer) {
   };
 }
 
+// Aggregates seat-level booking docs into booking summary rows.
 function toBookingSummaryRows(seatDocs) {
   const grouped = new Map();
 
@@ -141,6 +147,7 @@ function toBookingSummaryRows(seatDocs) {
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 }
 
+// Checks whether a date value matches a YYYY-MM-DD filter.
 function matchesDate(dateValue, dateFilterYmd) {
   if (!dateValue || !dateFilterYmd) {
     return true;
@@ -158,6 +165,7 @@ function matchesDate(dateValue, dateFilterYmd) {
   return `${year}-${month}-${day}` === dateFilterYmd;
 }
 
+// Applies customer/movie/date/screening/hall filters to booking summary rows.
 function filterBookingRows(rows, filters) {
   const customerQueryLower = filters.customerQuery.toLowerCase();
   const movieQueryLower = filters.movieQuery.toLowerCase();
@@ -201,6 +209,7 @@ function filterBookingRows(rows, filters) {
   });
 }
 
+// Loads screening and hall options used by admin booking pages.
 async function loadBookingsPageOptions() {
   const [screenings, halls] = await Promise.all([
     Screening.find({})
@@ -214,6 +223,7 @@ async function loadBookingsPageOptions() {
   return { screenings, halls };
 }
 
+// Fetches booking-seat docs and converts them into grouped booking rows.
 async function getBookingSeatRows() {
   const seatDocs = await BookingSeat.find({})
     .populate({ path: "customer", select: "username email isActive" })
@@ -231,6 +241,7 @@ async function getBookingSeatRows() {
   return toBookingSummaryRows(seatDocs);
 }
 
+// Returns grouped sold bookings for a specific customer.
 async function getCustomerBookingHistory(customerId) {
   const seatDocs = await BookingSeat.find({
     customer: customerId,
@@ -266,6 +277,7 @@ async function getCustomerBookingHistory(customerId) {
   }));
 }
 
+// Normalizes booking-history tab input to a supported value.
 function normalizeCustomerBookingTab(tab) {
   const normalized = String(tab || "").trim().toLowerCase();
   if (normalized === "completed") {
@@ -274,6 +286,7 @@ function normalizeCustomerBookingTab(tab) {
   return "upcoming";
 }
 
+// Filters customer booking history by upcoming/completed tab.
 function filterCustomerBookingHistoryByTab(rows, tab) {
   const selectedTab = normalizeCustomerBookingTab(tab);
   const now = new Date();
@@ -292,6 +305,7 @@ function filterCustomerBookingHistoryByTab(rows, tab) {
   };
 }
 
+// Builds the admin bookings list payload with filters, rows, and summary stats.
 async function getBookingsListData(rawQuery = {}) {
   const filters = buildBookingFilters(rawQuery);
   const [rows, options] = await Promise.all([
@@ -314,6 +328,7 @@ async function getBookingsListData(rawQuery = {}) {
   };
 }
 
+// Resolves one booking detail view by a representative booking-seat document.
 async function getBookingDetailBySeatId(bookingSeatId) {
   const representativeSeat = await requireEntity(
     BookingSeat,

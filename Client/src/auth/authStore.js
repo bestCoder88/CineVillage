@@ -28,7 +28,8 @@ function safeParseJson(value) {
   }
 }
 
-function decodeJwtPayload(token) {
+
+function decodeJwtPayload(token) { 
   const rawToken = String(token || "").trim();
   if (!rawToken || !rawToken.includes(".")) {
     return null;

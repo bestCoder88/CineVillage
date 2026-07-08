@@ -11,6 +11,8 @@ const router = express.Router();
 
 router.use("/auth", authRoutes);
 router.use("/customers", customerRoutes);
+
+// protected routes 
 router.use(requireApiAuth);
 router.get("/health", (req, res) =>
   success(res, {

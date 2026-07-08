@@ -8,8 +8,8 @@
 - Enforced max seats per transaction (10 seats)
 
 # Booking Experience
-- Structured multi-step booking flow (Seats -> Payment -> Confirmation)
-- Printable booking confirmation / e-ticket page
+- Structured multi-step booking flow (Seat selection -> Payment -> Confirmation)
+- Printable booking confirmation / e-ticket page + add to google calendar
 
 # Notifications
 - Cancelled-screening notice is shown to affected customers upon login
@@ -17,36 +17,17 @@
 ## Additional Features Implemented (Admin Portal)
 
 # Operations & Monitoring
-- Ticket pricing configurable by hall type
 - Dashboard auto-refreshes every 15 seconds and includes occupancy % and sold-percentage metrics
 
 # Configuration & Security
 - Configurable operating day and hour 
-- Set ticket price based on hall type
+- Ticket pricing configurable under operations module
 - Audit log module to record all CRUD (Create, Read, Update, Delete) actions.
 
 # Management Tools
 - Reusable seat plan configurations that can be assigned to multiple halls
 - Prevent deletion when seat plan is assigned to halls
 - Refunded transaction (due to cancelled screenings) are reflected in booking module and dashboard
-
-
-### Main Runtime Flow (Server / EJS)
-
-1. `src/server.js` loads config and connects to MongoDB.
-2. `src/app.js` configures middleware and mounts routes.
-3. Incoming requests are authenticated (except login routes).
-4. Controllers call services/models, then render EJS views.
-5. Sessions are persisted in MongoDB via `connect-mongo`.
-
-### Main Runtime Flow (React App)
-
-1. `Client/src/app/main.jsx` mounts the app and wraps providers.
-2. Router (`Client/src/app/router.jsx`) controls public/protected pages.
-3. `AuthContext` stores JWT token + customer profile and injects auth state.
-4. Feature pages call API modules (`Client/src/api/*`) through shared `httpClient`.
-5. Booking flow runs in 3 steps: Seats -> Payment -> Confirmation.
-6. For booking safety, checkout re-fetches latest seat map before submit and handles conflicts with user-friendly errors.
 
 
 ## Database Details
