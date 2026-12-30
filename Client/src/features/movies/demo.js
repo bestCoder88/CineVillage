@@ -1,54 +1,83 @@
 import { cinemaDateKey } from "../../lib/date.js";
 import { MOVIE_STATUS } from "../../config/constants.js";
 
+// Original US theatrical releases. The demo schedule below is independent.
 const films = [
   {
-    slug: "night-frequency", title: "Night Frequency", genre: "Thriller", rating: "PG13",
-    durationMins: 112, director: "Rina Tan", cast: "Theo Yeo, Amira Lee, Kai Raman",
-    description: "A late-night radio host hears her own voice reporting a blackout that hasn’t happened yet. With one hour until the city goes dark, she follows a caller’s clues to an abandoned broadcast tower.",
+    slug: "frozen",
+    title: "Frozen",
+    genre: "Animation",
+    rating: "PG",
+    durationMins: 102,
+    releaseDate: "2013-11-27",
+    director: "Chris Buck, Jennifer Lee",
+    cast: "Kristen Bell, Idina Menzel, Jonathan Groff, Josh Gad",
+    description: "When Elsa’s magic freezes Arendelle in the middle of summer, her sister Anna heads into the mountains to find her. An ice seller, a reindeer and a snowman with a fondness for sunshine join the search.",
   },
   {
-    slug: "the-last-ferry", title: "The Last Ferry", genre: "Drama", rating: "G",
-    durationMins: 98, director: "Maya Lim", cast: "Ella Fong, Daniel Wee, Nora Chan",
-    description: "On the final day of their father’s island ferry service, two estranged siblings retrace his old route. At each stop, a passenger returns something he left behind.",
+    slug: "spider-man-brand-new-day",
+    title: "Spider-Man: Brand New Day",
+    genre: "Action",
+    rating: "PG-13",
+    durationMins: 145,
+    releaseDate: "2026-07-31",
+    director: "Destin Daniel Cretton",
+    cast: "Tom Holland, Zendaya, Jacob Batalon, Mark Ruffalo",
+    description: "New York still knows Spider-Man, but nobody remembers Peter Parker. As Peter throws himself into protecting the city, strange changes in his powers threaten the one part of his life he has left.",
   },
   {
-    slug: "apex-run", title: "Apex Run", genre: "Action", rating: "PG13",
-    durationMins: 124, director: "Ash Menon", cast: "Lena Ho, Ravi Tan, Idris Teo",
-    description: "After a landslide cuts off a mountain village, a former rally driver and her teenage navigator have one tank of fuel to get a field medic over the pass before sundown.",
+    slug: "avengers-infinity-war",
+    title: "Avengers: Infinity War",
+    genre: "Action",
+    rating: "PG-13",
+    durationMins: 149,
+    releaseDate: "2018-04-27",
+    director: "Anthony Russo, Joe Russo",
+    cast: "Robert Downey Jr., Chris Hemsworth, Scarlett Johansson, Josh Brolin",
+    description: "Thanos is hunting for six Infinity Stones that could give him power over every living thing. The scattered Avengers must join forces with the Guardians of the Galaxy to keep the last stones out of his hands.",
   },
   {
-    slug: "peach-season", title: "Peach Season", genre: "Comedy", rating: "G",
-    durationMins: 94, director: "Ivy Soh", cast: "June Wong, Ava Low, Ren Cho",
-    description: "A pastry chef accidentally promises the same orchard to two rival wedding parties. With both families on the way, she has until Saturday to turn one celebration into two.",
+    slug: "minions-the-rise-of-gru",
+    title: "Minions: The Rise of Gru",
+    genre: "Comedy",
+    rating: "PG",
+    durationMins: 87,
+    releaseDate: "2022-07-01",
+    director: "Kyle Balda",
+    cast: "Steve Carell, Pierre Coffin, Michelle Yeoh, Alan Arkin",
+    description: "In the 1970s, a young Gru dreams of joining the Vicious 6. When his interview goes spectacularly wrong, Kevin, Stuart, Bob and Otto set out to rescue their tiny boss.",
     comingSoon: true,
   },
   {
-    slug: "orbital-tide", title: "Orbital Tide", genre: "Sci-Fi", rating: "PG13",
-    durationMins: 116, director: "Saira Chen", cast: "Ari Koh, Neil Ansari, Ruth Goh",
-    description: "A deep-space cartographer discovers an ocean suspended above a distant moon. Each tide reveals another piece of a ship that vanished with her sister twenty years ago.",
+    slug: "superman-returns",
+    title: "Superman Returns",
+    genre: "Sci-Fi",
+    rating: "PG-13",
+    durationMins: 154,
+    releaseDate: "2006-06-28",
+    director: "Bryan Singer",
+    cast: "Brandon Routh, Kate Bosworth, James Marsden, Frank Langella",
+    description: "Superman comes home after five years away to find that Lois Lane and Metropolis have learned to live without him. Then Lex Luthor uncovers a way to turn Kryptonian technology against Earth.",
     comingSoon: true,
   },
 ];
 
 // Singapore has no daylight saving changes. Anchor every sample day at SGT midnight.
 const day = 86400000;
-export function sampleMovies(now = new Date()) {
-  const midnight = Date.parse(cinemaDateKey(now) + "T00:00:00+08:00");
+export function sampleMovies() {
   return films.map(({ slug, comingSoon, ...film }, index) => ({
     ...film,
     _id: "demo-" + slug,
-    posterUrl: "/posters/" + slug + ".svg",
+    posterUrl: "/posters/" + slug + ".jpg",
     isDemo: true,
     hallNumber: index + 1,
     status: comingSoon ? MOVIE_STATUS.COMING_SOON : MOVIE_STATUS.NOW_SHOWING,
-    releaseDate: new Date(midnight + (comingSoon ? 7 : -7) * day).toISOString(),
   }));
 }
 
 export function sampleShows(movie, now = new Date()) {
   const midnight = Date.parse(cinemaDateKey(now) + "T00:00:00+08:00");
-  const firstDay = Math.max(midnight, Date.parse(movie.releaseDate));
+  const firstDay = movie.status === MOVIE_STATUS.COMING_SOON ? midnight + 7 * day : midnight;
   const premium = movie.hallNumber % 2 === 0;
   const shows = [];
   for (let offset = 0; offset < 4; offset++) {

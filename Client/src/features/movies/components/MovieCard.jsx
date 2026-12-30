@@ -1,19 +1,15 @@
+import MoviePoster from "./MoviePoster";
 import { MOVIE_STATUS } from "../../../config/constants";
 import { Link } from "react-router-dom";
 
 export default function MovieCard({ movie }) {
-  const hasPoster = Boolean(movie.posterUrl);
   const isPrebook = movie.status === MOVIE_STATUS.COMING_SOON;
 
   return (
     <div className="movie-card">
       <Link to={`/movies/${movie._id}/screenings`} className="movie-card__link">
         <div className="movie-card__poster">
-          {hasPoster ? (
-            <img src={movie.posterUrl} alt={movie.title} loading="lazy" />
-          ) : (
-            <div className="movie-card__poster-fallback">No Poster</div>
-          )}
+          <MoviePoster movie={movie} loading="lazy" />
         </div>
         <div className="movie-card__title">{movie.title}</div>
         <div className="movie-card__meta">

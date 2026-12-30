@@ -1,3 +1,4 @@
+import MoviePoster from "../components/MoviePoster";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { fetchMovieById, fetchMovieScreenings } from "../../../api/fetchMovies";
@@ -134,11 +135,7 @@ export default function MovieDetail() {
       <div className="movie-detail-shell">
         <aside className="movie-detail-left">
           <div className="movie-detail-poster">
-            {movie.posterUrl ? (
-              <img src={movie.posterUrl} alt={movie.title} />
-            ) : (
-              <div className="movie-detail-poster__fallback">No Poster</div>
-            )}
+            <MoviePoster movie={movie} />
           </div>
           
         </aside>
@@ -166,12 +163,12 @@ export default function MovieDetail() {
                 <p>{runtime}</p>
               </section>
               <section className="movie-detail-meta-group">
-                <h2>Release Date</h2>
+                <h2>{movie.isDemo ? "US release date" : "Release date"}</h2>
                 <p>{releaseDate}</p>
               </section>
               <div className="movie-detail-tags">
                 {movie.genre ? <span>{movie.genre}</span> : null}
-                {movie.rating ? <span>{movie.rating}</span> : null}
+                {movie.rating ? <span>{movie.isDemo ? "US " : ""}{movie.rating}</span> : null}
               </div>
             </aside>
           </div>

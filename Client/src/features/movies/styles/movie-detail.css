@@ -42,15 +42,6 @@
   display: block;
 }
 
-.movie-detail-poster__fallback {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  color: var(--cv-text-muted);
-  font-size: 15px;
-  letter-spacing: 0.04em;
-}
-
 .movie-detail-main {
   min-width: 0;
   padding-top: 12px;
