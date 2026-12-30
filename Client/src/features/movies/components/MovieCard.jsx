@@ -14,12 +14,12 @@ export default function MovieCard({ movie }) {
           ) : (
             <div className="movie-card__poster-fallback">No Poster</div>
           )}
-          {isPrebook ? <span className="movie-card__badge">Coming soon</span> : null}
         </div>
         <div className="movie-card__title">{movie.title}</div>
         <div className="movie-card__meta">
           <span>{movie.genre || "-"}</span>
           <span>{movie.rating || "-"}</span>
+          {isPrebook ? <span className="movie-card__badge">Coming soon</span> : null}
         </div>
       </Link>
     </div>

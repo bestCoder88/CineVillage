@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { fetchMovieById, fetchMovieScreenings } from "../../../api/fetchMovies";
+import { sampleMovies, sampleShows, sampleSeats } from "../demo";
+import BookingSeatsPage from "../../screenings/pages/BookingSeatsPage";
 import { useAuth } from "../../../hooks/useAuth";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
@@ -19,6 +21,7 @@ function isValidMovieId(value) {
 
 export default function MovieDetail() {
   const { isAuthenticated } = useAuth();
+  const [query] = useSearchParams();
   const { id, movieId } = useParams();
   const resolvedMovieId = movieId || id;
 
@@ -37,6 +40,16 @@ export default function MovieDetail() {
   }
 
   useEffect(() => {
+    if (resolvedMovieId?.startsWith("demo-")) {
+      const film = sampleMovies().find((item) => item._id === resolvedMovieId);
+      const shows = film ? sampleShows(film) : [];
+      setMovie(film);
+      setScreenings(shows);
+      setSelectedDate(shows.length ? cinemaDateKey(shows[0].startAt) : null);
+      setError(film ? "" : "Movie not found.");
+      setLoading(false);
+      return;
+    }
     if (!isValidMovieId(resolvedMovieId)) {
       setError("Invalid movie id.");
       setLoading(false);
@@ -110,6 +123,11 @@ export default function MovieDetail() {
   if (error) return <ErrorMessage message={error} />;
   if (!movie) return <ErrorMessage message="Movie not found." />;
 
+  const preview = movie.isDemo && screenings.find((show) => show.id === query.get("preview"));
+  if (preview) {
+    return <BookingSeatsPage key={preview.id} preview={sampleSeats(movie, preview)} />;
+  }
+
   return (
     <section className="movie-detail-page">
       {/* Top Section remains untouched as per instructions */}
@@ -166,6 +184,7 @@ export default function MovieDetail() {
         className="movie-showtimes-container"
       >
         <h2>Showtimes (SGT)</h2>
+        {movie.isDemo && <p className="demo-note"><strong>Demo</strong>These sample screenings are for seat previews only.</p>}
         <div className="date-nav-wrapper" hidden={!availableDates.length}>
           <button className="nav-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
           <div className="date-nav-list" ref={dateList}>
@@ -222,10 +241,11 @@ export default function MovieDetail() {
                   </div>
 
                   <Link
-                    to={`/screenings/${screening.id || screening._id}/seats`}
+                    to={movie.isDemo ? `?preview=${screening.id}` : `/screenings/${screening.id || screening._id}/seats`}
+                    onClick={() => { if (movie.isDemo) window.scrollTo(0, 0); }}
                     className="screening-card-v2__book-btn"
                   >
-                    <span>{isAuthenticated ? "Book Now" : "Log in to book"}</span>
+                    <span>{movie.isDemo ? "Preview seats" : isAuthenticated ? "Book Now" : "Log in to book"}</span>
                     <i className="arrow-icon">{">"}</i>
                   </Link>
                 </div>

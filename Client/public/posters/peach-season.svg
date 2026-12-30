@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+<defs>
+ <radialGradient id="skin" cx=".3" cy=".2" r=".85"><stop stop-color="#ffda76"/><stop offset=".6" stop-color="#ff9366"/><stop offset="1" stop-color="#ec5155"/></radialGradient>
+ <pattern id="cloth" width="68" height="68" patternUnits="userSpaceOnUse" patternTransform="rotate(20)"><path d="M17 0v68M0 17h68" stroke="#ff91a1" stroke-width="34" opacity=".24"/></pattern>
+ <g id="flower" fill="white"><circle cy="-18" r="13"/><circle cx="-17" cy="-5" r="13"/><circle cx="17" cy="-5" r="13"/><circle cx="11" cy="15" r="13"/><circle cx="-11" cy="15" r="13"/><circle r="9" fill="#ffb82e"/></g>
+</defs>
+<rect width="600" height="900" fill="#fff1d9"/><rect width="600" height="900" fill="url(#cloth)"/>
+<rect x="34" y="33" width="532" height="834" rx="250" fill="#fff6dc" stroke="#e6796e" stroke-width="3"/>
+<g transform="rotate(-8 300 550)">
+ <path d="M297 458q-8-76 53-117" stroke="#76442c" stroke-width="13" fill="none"/>
+ <path d="M305 408q-123-116-217-27 74 97 217 27" fill="#357555"/>
+ <path d="M313 397q95-110 193-44-51 91-193 44" fill="#649645"/>
+ <path d="M119 383l172 26m37-17 145-39" stroke="#c4ce6d" stroke-width="4"/>
+ <path d="M302 460C91 319-17 680 304 762 629 657 481 319 302 460" fill="url(#skin)"/>
+ <path d="M303 460q-106 89 8 287-79-201-8-287" fill="#e8564f"/>
+ <path d="M168 545q12-39 48-55" stroke="#ffe9a6" stroke-width="15" stroke-linecap="round" fill="none"/>
+ <g fill="none" stroke="#fff6db" stroke-width="9"><circle cx="248" cy="608" r="61"/><circle cx="350" cy="608" r="61"/></g>
+</g>
+<use href="#flower" x="125" y="693"/><use href="#flower" x="482" y="460"/><use href="#flower" x="438" y="738"/>
+<g text-anchor="middle">
+ <text x="300" y="99" font-family="Arial,sans-serif" font-size="16" font-weight="bold" letter-spacing="4" fill="#326346">AN IVY SOH COMEDY</text>
+ <g font-family="Georgia,serif" fill="#bb3546" font-weight="bold" font-style="italic" letter-spacing="-6"><text x="290" y="220" font-size="135">Peach</text><text x="295" y="327" font-size="124">Season</text></g>
+ <text x="300" y="802" font-family="Georgia,serif" font-size="22" font-style="italic" fill="#ab3340">Two weddings. One orchard.</text>
+</g></svg>

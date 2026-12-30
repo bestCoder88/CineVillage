@@ -6,6 +6,8 @@ CineVillage is a full-stack cinema booking app. Guests can browse films and comp
 
 **Demo scope** — Checkout records bookings without charging a payment method. All cinema schedules use Singapore time (SGT, UTC+8). The free Render backend may take a moment to wake up.
 
+The [portfolio demo](https://cinevillage-2p9b.onrender.com/movies) shows five fictional films when the live catalog is empty, slow to respond, or unavailable. Visitors can explore upcoming Singapore showtimes and preview seat selection without an account. Sample seats never reach checkout or write to MongoDB. Live listings replace the preview when available.
+
 ## How it works
 
 | Component | Technology | Responsibility |

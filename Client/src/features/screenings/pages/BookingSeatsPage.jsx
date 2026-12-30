@@ -11,11 +11,12 @@ function isValidId(value) {
   return /^[a-f\d]{24}$/i.test(String(value || ""));
 }
 
-export default function BookingSeatsPage() {
+export default function BookingSeatsPage({ preview = null }) {
   const { screeningId } = useParams();
-  const [payload, setPayload] = useState(null);
+  const [livePayload, setPayload] = useState(null);
+  const payload = preview || livePayload;
   const [selectedSeats, setSelectedSeats] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [error, setError] = useState("");
   const [seatLimitError, setSeatLimitError] = useState("");
 
@@ -24,6 +25,7 @@ export default function BookingSeatsPage() {
   const seats = Array.isArray(payload?.seats) ? payload.seats : [];
 
   useEffect(() => {
+    if (preview) return;
     if (!isValidId(screeningId)) {
       setError("Invalid screening id.");
       setLoading(false);
@@ -50,7 +52,7 @@ export default function BookingSeatsPage() {
     return () => {
       isMounted = false;
     };
-  }, [screeningId]);
+  }, [screeningId, preview]);
 
   const title = useMemo(
     () => screening?.movie?.title || "Screening",
@@ -127,7 +129,7 @@ export default function BookingSeatsPage() {
         <div className="seat-selection-layout">
           <div className="seat-area">
             <div className="seat-area-header">
-              <p>Select your seats to continue booking.</p>
+              <p>{preview ? "Demo seat map · Try selecting seats. No reservation will be made." : "Select your seats to continue booking."}</p>
               
             </div>
 
@@ -248,20 +250,24 @@ export default function BookingSeatsPage() {
               <p className="booking-panel-error">{seatLimitError}</p>
             ) : null}
 
-          
-
-          <Link
-            to={{
-              pathname: `/bookings/new/${screeningId}/payment`,
-              search: createSearchParams({
-                seats: selectedSeats.join(","),
-              }).toString(),
-            }}
-            className={`confirm-btn ${isContinueBlocked ? "is-disabled" : ""}`}
-            onClick={(e) => isContinueBlocked && e.preventDefault()}
-          >
-            Continue to Payment
-          </Link>
+            {preview ? (
+              <Link className="confirm-btn" to={`/movies/${screening.movie._id}/screenings`}>
+                Back to showtimes
+              </Link>
+            ) : (
+              <Link
+                to={{
+                  pathname: `/bookings/new/${screeningId}/payment`,
+                  search: createSearchParams({
+                    seats: selectedSeats.join(","),
+                  }).toString(),
+                }}
+                className={`confirm-btn ${isContinueBlocked ? "is-disabled" : ""}`}
+                onClick={(e) => isContinueBlocked && e.preventDefault()}
+              >
+                Continue to Payment
+              </Link>
+            )}
           </aside>
         </div>
       </div>

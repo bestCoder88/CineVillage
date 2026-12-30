@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f5ac7b"/><stop offset="1" stop-color="#fff1c8"/></linearGradient>
+  <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#77c4bc"/><stop offset="1" stop-color="#074454"/></linearGradient>
+  <pattern id="waves" width="184" height="54" patternUnits="userSpaceOnUse"><path d="M4 7h75m24 13h44M40 38h49m62 8h23" stroke="#fff8cf" stroke-width="3" opacity=".3"/></pattern>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h600v500H0z"/>
+ <circle cx="358" cy="370" r="109" fill="#fff8cd"/>
+ <path d="M0 273l132 63 78 68 47-11 110 36 147-107 86-7v194H0" fill="#c28c78"/>
+ <path d="M0 323l104 43 44 52 102 25 142 8 124-76 84 4v124H0" fill="#669994"/>
+ <path d="M0 375l87 50 97 13 58 43h146l76-35 69-12 67-71v151H0" fill="#235c63"/>
+ <path fill="url(#sea)" d="M0 476h600v424H0z"/>
+ <path d="M325 482h69l-42 14 56 7-101 10 55 10-54 6 96 11-39 7 53 15-100-3 16-11-28-10-27-6 41-5-30-10 47-10-23-9 29-7" fill="#ffe3a4"/>
+ <path fill="url(#waves)" d="M0 482h600v418H0z"/>
+ <path d="M342 624L0 692v-34l310-48m37 22L0 752v-13" fill="#d1eee1" opacity=".7"/>
+ <g transform="translate(190 535)">
+  <path d="M0 48h246l-29 31H29z" fill="#113c48"/>
+  <path d="M8 57h230l-8 9H17" fill="#e95934"/>
+  <path d="M25 48V21h87V3h65l18 18h19v27" fill="#fff5d4"/>
+  <path d="M28 20h184M131 2h50" stroke="#da5035" stroke-width="6"/>
+  <path d="M43 35h163" stroke="#194859" stroke-width="12" stroke-dasharray="14 5"/>
+  <path d="M151 1v-36m-14 13h28" stroke="#153e48" stroke-width="4"/>
+  <path d="M153-34l32 7-32 7" fill="#df4b2d"/>
+ </g>
+ <path d="M88 269q15-4 29 10 8-18 28-18m295-41q13-5 24 6 12-18 25-14m-53 42q8-3 16 4 6-11 18-9" stroke="#194859" stroke-width="4" fill="none"/>
+ <g font-family="Georgia,serif" fill="#123e4b" text-anchor="middle">
+ <text x="300" y="104" font-size="52" font-style="italic">The Last</text>
+ <text x="304" y="206" font-size="118" letter-spacing="8">FERRY</text>
+ </g>
+ <g font-family="Arial,sans-serif" text-anchor="middle" fill="#fff4d1" letter-spacing="4"><text x="300" y="800" font-size="19">A FILM BY MAYA LIM</text><text x="300" y="850" font-size="14">ELLA FONG  •  DANIEL WEE</text></g>
+</svg>

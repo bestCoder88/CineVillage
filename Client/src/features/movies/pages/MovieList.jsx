@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchMovies } from "../../../api/fetchMovies";
 import MovieCard from "../components/MovieCard";
 import Loading from "../../../components/ui/Loading";
-import ErrorMessage from "../../../components/ui/ErrorMessage";
+import { sampleMovies } from "../demo";
 import { MOVIE_STATUS } from "../../../config/constants";
 import { useAuth } from "../../../hooks/useAuth";
 import "../styles/movie-list.css";
@@ -29,7 +29,7 @@ export default function MovieList() {
   const { loginNotice, dismissLoginNotice } = useAuth();
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [offline, setOffline] = useState(false);
   const [selectedTab, setSelectedTab] = useState("all");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedGenres, setSelectedGenres] = useState([]);
@@ -38,24 +38,31 @@ export default function MovieList() {
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
+    // Render can take a while to wake up. Show a preview while the request continues.
+    function showPreview() {
+      setMovies(sampleMovies());
+      setLoading(false);
+    }
+    const timer = setTimeout(showPreview, 1200);
     fetchMovies()
-      .then((data) => {
-        if (isMounted) {
-          setMovies(Array.isArray(data.data) ? data.data : []);
-          setError(null);
-        }
+      .then(({ data }) => {
+        if (!isMounted) return;
+        if (!Array.isArray(data)) throw new Error("Invalid catalog response");
+        if (!data.length) return showPreview();
+        setMovies(data);
+        setSelectedGenres([]);
+        setSelectedRatings([]);
+        setLoading(false);
       })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err.message || "Failed to load movies.");
-        }
+      .catch(() => {
+        if (!isMounted) return;
+        setOffline(true);
+        showPreview();
       })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
+      .finally(() => clearTimeout(timer));
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -114,7 +121,6 @@ export default function MovieList() {
   }
 
   if (loading) return <Loading />;
-  if (error) return <ErrorMessage message={error} />;
   if (!movies.length) return <div className="empty">No movies found.</div>;
 
   return (
@@ -140,6 +146,13 @@ export default function MovieList() {
 
       <header className="movie-list-header">
         <h1 className="movie-list-title">Movies</h1>
+        {movies[0]?.isDemo && (
+          <p className="demo-note">
+            <strong>Demo catalog</strong>
+            {offline ? "Live listings are unavailable. " : ""}
+            Explore sample showtimes and try selecting seats. No tickets will be booked.
+          </p>
+        )}
       </header>
 
       <div className="movie-list-toolbar">

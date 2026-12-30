@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+<defs>
+ <linearGradient id="space" x2=".25" y2=".95"><stop stop-color="#090721"/><stop offset=".42" stop-color="#382371"/><stop offset=".71" stop-color="#a763bf"/><stop offset="1" stop-color="#120e36"/></linearGradient>
+ <radialGradient id="planet" cx=".36" cy=".18" r=".83"><stop stop-color="#fff8ee"/><stop offset=".2" stop-color="#bdf9ff"/><stop offset=".6" stop-color="#8979d7"/><stop offset=".87" stop-color="#31185c"/><stop offset="1" stop-color="#131234"/></radialGradient>
+ <pattern id="dust" width="117" height="141" patternUnits="userSpaceOnUse"><path d="M5 48h2m7-24h1m37 63h2m21-50h2m25 90h1M39 6h1m69 83h2" stroke="#fbecff" stroke-width="2"/></pattern>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#b5fbfa"/><stop offset=".3" stop-color="#6767b6"/><stop offset="1" stop-color="#070821"/></linearGradient>
+</defs>
+<rect width="600" height="900" fill="url(#space)"/>
+<rect width="600" height="680" fill="url(#dust)"/>
+<g transform="rotate(-24 300 350)">
+ <ellipse cx="300" cy="350" rx="405" ry="67" stroke="#b7c9ff" stroke-width="6" fill="none"/>
+ <circle cx="300" cy="350" r="212" fill="url(#planet)"/>
+ <path d="M-105 350a405 67 0 0 0 810 0" stroke="#e5ffff" stroke-width="13" fill="none"/>
+ <path d="M-110 358a410 76 0 0 0 820 0" stroke="#d2b7ff" stroke-width="3" fill="none"/>
+</g>
+<circle cx="475" cy="140" r="32" fill="url(#planet)"/>
+<path d="M0 551l77-43 76 47 55 17 47 11 143-43 71-68 34 27 97-70v246H0" fill="#473279"/>
+<path d="M0 588q210 17 600-24v336H0" fill="url(#sea)"/>
+<path d="M74 608l407-15-234 20 143 1-226 25 102-19z" fill="#e6fcff" opacity=".75"/>
+<path d="M0 631l57-16 94 47 127-39 77 12 142-45 103-8v318H0" fill="#0a0a25"/>
+<path d="M283 627l7-49-8-5 3-32 7-6a14 14 0 1 1 19 0l9 6 3 34-7 2 6 52-10 2-11-37-7 34z" fill="#100d27"/>
+<path d="M290 526q8-15 22-4" stroke="#a8e5fc" stroke-width="5" fill="none"/>
+<g text-anchor="middle" fill="#e2f6ff" font-family="Arial,sans-serif">
+ <text x="300" y="66" font-size="16" letter-spacing="5">A FILM BY SAIRA CHEN</text>
+ <text x="308" y="741" font-weight="bold" font-size="81" letter-spacing="12">ORBITAL</text>
+ <text x="316" y="831" font-size="95" letter-spacing="32">TIDE</text>
+ <text x="300" y="873" font-size="14" letter-spacing="4" fill="#b2c9ed">BEYOND THE LAST MOON</text>
+</g></svg>
