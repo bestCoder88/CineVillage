@@ -139,8 +139,7 @@ export default function MovieList() {
       ) : null}
 
       <header className="movie-list-header">
-        <h1 className="movie-list-title">ALL FILMS</h1>
-        <span className="movie-list-title-line" />
+        <h1 className="movie-list-title">Movies</h1>
       </header>
 
       <div className="movie-list-toolbar">
@@ -150,6 +149,7 @@ export default function MovieList() {
               key={tab.id}
               type="button"
               className={`movie-tab ${selectedTab === tab.id ? "is-active" : ""}`}
+              aria-pressed={selectedTab === tab.id}
               onClick={() => setSelectedTab(tab.id)}
             >
               {tab.label}
@@ -166,9 +166,9 @@ export default function MovieList() {
             aria-haspopup="dialog"
           >
             <span className="movie-filter__icon" aria-hidden>
-              ≡
+              <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
             </span>
-            Filter by
+            Filters
           </button>
 
           {isFilterOpen ? (

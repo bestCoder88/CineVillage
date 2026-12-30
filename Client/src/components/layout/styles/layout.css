@@ -1,101 +1,49 @@
 .cv-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(173deg, var(--cv-bg-main) 0%, var(--cv-bg-main-deep) 76%);
+  background: linear-gradient(150deg, #e6f4ff, #f6fbff 55%, #e8f5ff);
 }
-
-.cv-header {
-  background: var(--cv-bg-header);
-  border-bottom: 1px solid #051a33;
-}
-
-.cv-header__inner,
-.cv-footer__inner {
-  width: min(1480px, 100%);
+.cv-header, .cv-footer { background: #fff; }
+.cv-header { border-bottom: 1px solid var(--cv-line); }
+.cv-header__inner, .cv-footer__inner, .cv-main {
+  width: min(1200px, 91%);
   margin: 0 auto;
 }
-
-.cv-header__inner {
-  min-height: 82px;
+.cv-header__inner, .cv-footer__inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 0;
 }
-
-.cv-logo {
-  text-decoration: none;
-  letter-spacing: 2px;
-  font-family: var(--font-display);
-  font-size: 40px;
-  line-height: 1;
-}
-
-.cv-nav {
-  display: flex;
-  gap: 26px;
-}
-
-.cv-nav__link {
-  text-decoration: none;
-  letter-spacing: 0.8px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #f2f4f8;
-}
-
+.cv-logo, .cv-nav, .cv-contact { display: flex; align-items: center; }
+.cv-logo { gap: 9px; font-weight: 800; font-size: 25px; letter-spacing: -1.1px; }
+.cv-logo span span, .cv-nav a.active, .cv-nav a:hover { color: var(--cv-link); }
+.cv-nav, .cv-contact { gap: clamp(16px, 3vw, 36px); }
+.cv-nav { font-size: 15px; font-weight: 600; }
+.cv-header a, .cv-footer a { text-decoration: none; }
+.cv-nav .cv-nav-login { border: 1px solid #b7d6fa; color: var(--cv-link); border-radius: 9px; padding: 10px 21px; }
+.cv-nav .cv-nav-login:hover, .cv-nav .cv-nav-login.active { background: var(--cv-soft); }
 .cv-main {
   flex: 1;
-  width: min(1600px, 100vw);
-  margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 56px 0;
+  padding: clamp(28px, 5vw, 64px) 0;
 }
-
-.cv-footer {
-  border-top: 1px solid #0c223e;
-  min-height: 88px;
-  display: grid;
-  align-items: center;
-}
-
-.cv-footer__inner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #a2b0c3;
-  font-size: 14px;
-}
-
-.cv-social {
-  display: flex;
-  gap: 14px;
-}
-
-.cv-social a {
-  text-decoration: none;
-  color: #fff;
-  font-weight: 700;
-  font-family: var(--font-display);
-}
-
-@media (max-width: 840px) {
-  .cv-header__inner {
-    min-height: 72px;
-  }
-
-  .cv-logo {
-    font-size: 30px;
-  }
-
-  .cv-nav {
-    gap: 14px;
-  }
-
-  .cv-footer__inner {
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px 0;
-  }
+.cv-main > * { min-width: 0; }
+.cv-footer { border-top: 1px solid var(--cv-line); font-size: 13px; color: var(--cv-text-muted); }
+.cv-footer__inner { padding: 24px 0; }
+.cv-footer a:hover { text-decoration: underline; }
+@media (max-width: 630px) {
+  .cv-logo { font-size: 21px; gap: 5px; }
+  .cv-logo img { width: 30px; height: 30px; }
+  .cv-nav { font-size: 14px; }
+  .cv-nav .cv-nav-login { padding: 8px 12px; }
+  .cv-footer__inner { flex-direction: column-reverse; gap: 12px; }
+  .cv-contact { flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
+  .cv-header__inner:has(a[href="/tickets"]) { flex-direction: column; }
 }

@@ -14,11 +14,7 @@ export default function MovieCard({ movie }) {
           ) : (
             <div className="movie-card__poster-fallback">No Poster</div>
           )}
-         
-          <span className="movie-card__bookmark" aria-hidden>
-            ⌂
-          </span>
-          {isPrebook ? <span className="movie-card__badge">Pre-book now</span> : null}
+          {isPrebook ? <span className="movie-card__badge">Coming soon</span> : null}
         </div>
         <div className="movie-card__title">{movie.title}</div>
         <div className="movie-card__meta">

@@ -90,8 +90,7 @@ export default function BookingConfirmationPage() {
         <div className="confirmation-icon">✓</div>
         <h1>Booking Confirmed!</h1>
         <p className="confirmation-email">
-          Your tickets have been sent to{" "}
-          <strong>{booking.customer?.email || "your email"}</strong>
+          You can find your tickets in <Link to="/tickets">My bookings</Link>.
         </p>
 
         {booking.bookingId ? (
@@ -139,13 +138,13 @@ export default function BookingConfirmationPage() {
             className="confirmation-btn"
             onClick={() => window.print()}
           >
-            Download E-Ticket
+            Print or save ticket
           </button>
           <Link
             to="/movies"
             className="confirmation-btn confirmation-btn--muted"
           >
-            Back to Home
+            Back to movies
           </Link>
           {googleCalendarUrl ? (
             <a

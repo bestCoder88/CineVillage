@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#070c21"/><stop offset=".55" stop-color="#34476a"/><stop offset=".76" stop-color="#ec5542"/><stop offset="1" stop-color="#080d20"/></linearGradient>
+  <pattern id="windows" width="23" height="29" patternUnits="userSpaceOnUse"><rect width="23" height="29" fill="#0a1228"/><path d="M4 7h3m7 0h4M5 19h3" stroke="#45536b" stroke-width="4"/></pattern>
+  <pattern id="stars" width="133" height="141" patternUnits="userSpaceOnUse"><path d="M22 27h2m78 17h1M54 99h2m25 18h1" stroke="#fff" stroke-width="2"/></pattern>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h600v900H0z"/>
+ <path fill="url(#stars)" opacity=".55" d="M0 0h600v495H0z"/>
+ <circle cx="300" cy="385" r="167" fill="#ff593b"/>
+ <g fill="none" stroke="#ffa17e" opacity=".7"><circle cx="300" cy="385" r="204"/><circle cx="300" cy="385" r="246"/><circle cx="300" cy="385" r="284"/></g>
+ <path d="M0 490h75v42h35v-65h54v98h47v-46h53v85h83v-68h52v-40h27v70h33v-90h62v40h79v220H0" fill="#282943"/>
+ <path fill="url(#windows)" d="M0 420h62v154h59v-39h68v72h65v98h88v-90h82v-50h47V449h57v72h72v199H0z"/>
+ <g stroke="#080e23" fill="none"><path d="M250 675l50-292 50 292m-89-59h78l-67-69h56l-46-53h35l-23-45h12l-24 45 46 53-67 69m78 0-82 59m54-181-39 53 67 69" stroke-width="7"/><path d="M300 390v-69m-19 83h38m-50 57h62" stroke-width="6"/></g>
+ <circle cx="300" cy="320" r="8" fill="#fff7dc"/>
+ <path d="M0 657h82v-29h61v62h77v-28h161v18h86v-46h89v-37h44v303H0z" fill="#070c1e"/>
+ <g text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold">
+ <text x="300" y="75" fill="#ff9d7f" letter-spacing="6" font-size="17">A FILM BY RINA TAN</text>
+ <text x="306" y="748" fill="#fff4e9" font-size="69" letter-spacing="14">NIGHT</text>
+ <text x="300" y="811" fill="#ff6546" font-size="64" letter-spacing="1">FREQUENCY</text>
+ <text x="300" y="864" fill="#c2ccdf" font-size="15" letter-spacing="3">ONE SIGNAL. ONE NIGHT.</text>
+ </g>
+</svg>

@@ -11,6 +11,7 @@ const router = express.Router();
 
 router.use("/auth", authRoutes);
 router.use("/customers", customerRoutes);
+router.use("/movies", movieRoutes);
 
 // protected routes 
 router.use(requireApiAuth);
@@ -22,7 +23,6 @@ router.get("/health", (req, res) =>
     },
   }),
 );
-router.use("/movies", movieRoutes);
 router.use("/screenings", screeningRoutes);
 router.use("/bookings", bookingRoutes);
 

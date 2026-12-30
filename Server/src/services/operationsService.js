@@ -211,10 +211,11 @@ function getTicketPriceByHallType(ticketPricing, hallType) {
   }
 }
 
-async function getOperationConfig() {
+async function getOperationConfig({ createIfMissing = true } = {}) {
   let config = await Operation.findOne({ key: "default" }).lean();
 
   if (!config) {
+    if (!createIfMissing) return buildDefaultOperationConfig();
     config = await Operation.create(buildDefaultOperationConfig());
     return {
       ...(config.toObject ? config.toObject() : config),

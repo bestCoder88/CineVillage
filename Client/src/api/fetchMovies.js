@@ -1,16 +1,14 @@
 import { request } from "../lib/httpClient";
 
 export async function fetchMovies() {
-  return request("/api/movies", { auth: true });
+  return request("/api/movies");
 }
 
 export async function fetchMovieById(movieId) {
-  return request(`/api/movies/${movieId}`, { auth: true });
+  return request(`/api/movies/${movieId}`);
 }
 
 export async function fetchMovieScreenings(movieId, { includePast = false } = {}) {
   const includePastParam = includePast ? "true" : "false";
-  return request(`/api/movies/${movieId}/screenings?includePast=${includePastParam}`, {
-    auth: true,
-  });
+  return request(`/api/movies/${movieId}/screenings?includePast=${includePastParam}`);
 }

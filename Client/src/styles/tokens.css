@@ -1,14 +1,15 @@
 :root {
-  --cv-bg-main: #001734;
-  --cv-bg-main-deep: #001128;
-  --cv-bg-header: #030303;
-  --cv-text-primary: #ffffff;
-  --cv-text-muted: #8ea2ba;
-  --cv-line: #2e425c;
-  --cv-action: #4f627f;
-  --cv-action-hover: #6a7f9f;
-  --cv-link: #b88b3e;
-
-  --font-display: "Oswald", "Arial Narrow", sans-serif;
-  --font-body: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --cv-bg-main: #edf7ff;
+  --cv-bg-main-deep: #f6faff;
+  --cv-bg-header: #fff;
+  --cv-text-primary: #102d50;
+  --cv-text-muted: #516b86;
+  --cv-line: #d5e4f2;
+  --cv-action: #1162cc;
+  --cv-action-hover: #094da8;
+  --cv-link: #095ec6;
+  --cv-soft: #e4f2ff;
+  --cv-shadow: 0 12px 40px rgba(31, 83, 140, .09);
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-display: var(--font-body);
 }

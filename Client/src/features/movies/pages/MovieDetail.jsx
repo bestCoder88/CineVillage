@@ -1,37 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchMovieById, fetchMovieScreenings } from "../../../api/fetchMovies";
+import { useAuth } from "../../../hooks/useAuth";
 import Loading from "../../../components/ui/Loading";
 import ErrorMessage from "../../../components/ui/ErrorMessage";
-import { formatMovieRuntime, formatReleaseDate } from "../../../lib/date"; // Removed formatDateTime as we'll use custom formatting
+import {
+  cinemaDateKey,
+  formatMovieRuntime,
+  formatReleaseDate,
+  formatShowDay,
+  formatShowtime,
+} from "../../../lib/date";
 import "../styles/movie-detail.css";
 
 function isValidMovieId(value) {
   return /^[a-f\d]{24}$/i.test(String(value || ""));
 }
 
-function toDateKey(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function parseDateKey(dateKey) {
-  const [year, month, day] = String(dateKey || "").split("-");
-  const parsed = new Date(Number(year), Number(month) - 1, Number(day));
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
-  return parsed;
-}
-
 export default function MovieDetail() {
+  const { isAuthenticated } = useAuth();
   const { id, movieId } = useParams();
   const resolvedMovieId = movieId || id;
 
@@ -42,6 +29,12 @@ export default function MovieDetail() {
 
   // New State for UI Redesign
   const [selectedDate, setSelectedDate] = useState(null);
+  const dateList = useRef(null);
+
+  function scrollDates(direction) {
+    const list = dateList.current;
+    list?.scrollBy({ left: direction * list.clientWidth * 0.8 });
+  }
 
   useEffect(() => {
     if (!isValidMovieId(resolvedMovieId)) {
@@ -68,7 +61,7 @@ export default function MovieDetail() {
 
         // Auto-select the first date available
         if (screeningsData.length > 0) {
-          const firstDate = toDateKey(screeningsData[0].startAt);
+          const firstDate = cinemaDateKey(screeningsData[0].startAt);
           setSelectedDate(firstDate);
         }
       })
@@ -89,7 +82,7 @@ export default function MovieDetail() {
   const groupedScreenings = useMemo(() => {
     const groups = {};
     screenings.forEach((s) => {
-      const dateKey = toDateKey(s.startAt);
+      const dateKey = cinemaDateKey(s.startAt);
       if (!dateKey) {
         return;
       }
@@ -172,25 +165,18 @@ export default function MovieDetail() {
         id="movie-screenings-section"
         className="movie-showtimes-container"
       >
-        {/* Date Navigation Bar */}
-        <div className="date-nav-wrapper">
-          <button className="nav-arrow prev">{"<"}</button>
-          <div className="date-nav-list">
+        <h2>Showtimes (SGT)</h2>
+        <div className="date-nav-wrapper" hidden={!availableDates.length}>
+          <button className="nav-arrow" aria-label="Earlier dates" onClick={() => scrollDates(-1)}>‹</button>
+          <div className="date-nav-list" ref={dateList}>
             {availableDates.map((dateKey) => {
-              const dateObj = parseDateKey(dateKey);
-              const todayKey = toDateKey(new Date());
-              const isToday = todayKey === dateKey;
-              const dateLabel = dateObj
-                ? dateObj.toLocaleDateString("en-GB", {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                  })
-                : dateKey;
+              const isToday = cinemaDateKey(new Date()) === dateKey;
+              const dateLabel = formatShowDay(groupedScreenings[dateKey][0].startAt);
 
               return (
                 <button
                   key={dateKey}
+                  aria-pressed={selectedDate === dateKey}
                   className={`date-nav-item ${selectedDate === dateKey ? "is-active" : ""}`}
                   onClick={() => setSelectedDate(dateKey)}
                 >
@@ -201,7 +187,7 @@ export default function MovieDetail() {
               );
             })}
           </div>
-          <button className="nav-arrow next">{">"}</button>
+          <button className="nav-arrow" aria-label="Later dates" onClick={() => scrollDates(1)}>›</button>
         </div>
 
         <hr className="showtimes-divider" />
@@ -214,15 +200,8 @@ export default function MovieDetail() {
         ) : (
           <div className="screenings-grid">
             {groupedScreenings[selectedDate].map((screening) => {
-              const startTime = new Date(screening.startAt).toLocaleTimeString(
-                [],
-                { hour: "2-digit", minute: "2-digit", hour12: false },
-              );
-              const endTime = new Date(screening.endAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-              });
+              const startTime = formatShowtime(screening.startAt);
+              const endTime = formatShowtime(screening.endAt);
 
               return (
                 <div
@@ -246,7 +225,7 @@ export default function MovieDetail() {
                     to={`/screenings/${screening.id || screening._id}/seats`}
                     className="screening-card-v2__book-btn"
                   >
-                    <span>Book Now</span>
+                    <span>{isAuthenticated ? "Book Now" : "Log in to book"}</span>
                     <i className="arrow-icon">{">"}</i>
                   </Link>
                 </div>

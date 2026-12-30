@@ -1,40 +1,37 @@
-/* booking-history.css */
-
 .booking-history-page {
   width: 100%;
-  padding: 60px 0;
-  min-height: 100vh;
+  align-self: start;
 }
 
 .booking-history-shell {
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 0 40px;
+  overflow-wrap: anywhere;
 }
 
-/* LOCK HEADER HEIGHT - Stops the vertical jump */
 .booking-history-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
-  height: 120px; 
+  flex-wrap: wrap;
+  gap: 14px;
   padding-bottom: 20px;
   margin-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--cv-line);
 }
 
 .booking-history-header h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 3rem;
-  color: #f1f6fd;
+  font-size: clamp(28px, 4vw, 40px);
+  color: var(--cv-text-primary);
 }
 
 .booking-history-tabs {
   display: flex;
-  gap: 40px;
-  height: 40px; /* Fixed height for tab container */
+  gap: 20px;
+  height: 40px;
   align-items: center;
 }
 
@@ -42,7 +39,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: #8fa9c7;
+  color: var(--cv-text-muted);
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -52,13 +49,12 @@
 }
 
 .tab-link.is-active {
-  color: #f1f6fd;
+  color: var(--cv-action);
 }
 
-/* LOCK CONTENT WRAPPER - Stops the page collapsing */
 .booking-list-wrapper {
   width: 100%;
-  min-height: 600px; 
+  gap: 12px;
   display: flex;
   flex-direction: column;
 }
@@ -72,15 +68,14 @@
 }
 
 .empty-text {
-  color: #8fa9c7;
+  color: var(--cv-text-muted);
   font-size: 1.1rem;
 }
 
-/* Unified Row Layout */
 .booking-row {
   width: 100%;
-  padding: 40px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 24px;
+  border-bottom: 1px solid var(--cv-line);
 }
 
 .row-content {
@@ -102,7 +97,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #5a7a9d;
+  color: var(--cv-text-muted);
   margin-bottom: 10px;
   letter-spacing: 0.08em;
 }
@@ -110,21 +105,21 @@
 .col-movie h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 2rem;
-  color: #f1f6fd;
+  font-size: 1.3rem;
+  color: var(--cv-text-primary);
 }
 
-.sub-detail { margin: 6px 0 0 0; font-size: 0.95rem; color: #8fa9c7; }
-.data-text { margin: 0; font-size: 1.2rem; color: #eef6ff; font-weight: 500; }
+.sub-detail { margin: 6px 0 0 0; font-size: 0.95rem; color: var(--cv-text-muted); }
+.data-text { margin: 0; font-size: 1.1rem; color: var(--cv-text-primary); font-weight: 500; }
 
 .status-text { margin: 0; font-size: 0.9rem; font-weight: 700; text-transform: uppercase; }
-.status-text.is-confirmed { color: #10b981; }
-.status-text.is-cancelled { color: #ef4444; }
+.status-text.is-confirmed { color: #087354; }
+.status-text.is-cancelled { color: #ae243c; }
 
 .btn-view {
   display: inline-block;
-  border: 1px solid #f1f6fd;
-  color: #f1f6fd;
+  border: 1px solid var(--cv-action);
+  color: var(--cv-text-primary);
   text-decoration: none;
   padding: 12px 28px;
   font-size: 0.85rem;
@@ -134,8 +129,8 @@
 }
 
 .btn-view:hover {
-  background: #f1f6fd;
-  color: #081d35;
+  background: var(--cv-action);
+  color: #fff;
 }
 
 .btn-view--disabled {
@@ -150,6 +145,13 @@
   background: rgba(239, 68, 68, 0.1);
   padding: 14px;
   border-radius: 4px;
-  color: #fca5a5;
+  color: #ae243c;
   font-size: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .row-content { flex-direction: column; align-items: start; gap: 16px; }
+  .col-action { width: auto; }
+  .row-label { margin-bottom: 4px; }
+  .tab-link { font-size: 13px; }
 }

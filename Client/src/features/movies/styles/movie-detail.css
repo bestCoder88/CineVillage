@@ -1,20 +1,11 @@
 .movie-detail-page {
   width: 100%;
   min-height: 100%;
-  padding: 48px 56px 40px;
+  padding: 0;
   background: none;
-   
+
   position: relative;
   overflow: hidden;
-}
-
-.movie-detail-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: none;
-  opacity: 0.95;
 }
 
 .movie-detail-shell {
@@ -24,7 +15,7 @@
   margin: 0 auto;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  gap: 76px;
+  gap: 44px;
   align-items: start;
 }
 
@@ -39,8 +30,9 @@
   width: 100%;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-  background: #0a1830;
-  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.42);
+  background: #d7ebfc;
+  border-radius: 14px;
+  box-shadow: var(--cv-shadow);
 }
 
 .movie-detail-poster img {
@@ -54,69 +46,30 @@
   height: 100%;
   display: grid;
   place-items: center;
-  color: #b0bfd3;
+  color: var(--cv-text-muted);
   font-size: 15px;
   letter-spacing: 0.04em;
 }
 
-.movie-detail-ticket-btn {
-  width: 100%;
-  min-height: 68px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 24px;
-  border: 1.5px solid rgba(230, 238, 248, 0.78);
-  background: rgba(2, 16, 36, 0.42);
-  color: #f7fbff;
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  text-transform: none;
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.movie-detail-ticket-btn::after {
-  display: none;
-}
-
-.movie-detail-ticket-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
-}
-
-.movie-detail-ticket-btn:hover::after {
-  border-color: #ffffff;
-}
-
 .movie-detail-main {
   min-width: 0;
-  padding-top: 40px;
+  padding-top: 12px;
 }
 
 .movie-detail-title {
   margin: 0 0 44px;
-  color: #f4f7fb;
+  color: var(--cv-text-primary);
   font-family: var(--font-display);
-  font-size: clamp(54px, 4.5vw, 86px);
-  line-height: 0.92;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  max-width: 13ch;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -.04em;
   text-wrap: balance;
 }
 
 .movie-detail-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 230px;
-  gap: 72px;
+  gap: 28px;
   align-items: start;
 }
 
@@ -129,8 +82,8 @@
 .movie-detail-row h2,
 .movie-detail-meta-group h2 {
   margin: 0 0 10px;
-  color: rgba(232, 240, 250, 0.86);
-  font-size: 22px;
+  color: var(--cv-text-muted);
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.1;
   text-transform: uppercase;
@@ -140,13 +93,13 @@
 .movie-detail-row p,
 .movie-detail-meta-group p {
   margin: 0;
-  color: #f2f6fb;
-  font-size: 24px;
+  color: var(--cv-text-primary);
+  font-size: 17px;
   line-height: 1.5;
 }
 
 .movie-detail-row--synopsis p {
-  max-width: 38ch;
+  max-width: 62ch;
   line-height: 1.62;
 }
 
@@ -170,10 +123,11 @@
   min-height: 38px;
   padding: 0 12px;
   border: 1px solid rgba(214, 225, 239, 0.75);
-  color: #f3f7fc;
+  color: var(--cv-text-primary);
   font-size: 18px;
   line-height: 1;
-  background: transparent;
+  background: white;
+  border-radius: 10px;
 }
 
 .movie-detail-back-link {
@@ -189,9 +143,8 @@
   opacity: 0.8;
 }
 
-/* --- Showtimes Container & Date Navigation --- */
 .movie-showtimes-container {
-  margin-top: 80px;
+  margin-top: 44px;
   position: relative;
   z-index: 1;
   max-width: 1480px;
@@ -211,19 +164,19 @@
   display: flex;
   gap: 40px;
   overflow-x: auto;
-  scrollbar-width: none; /* Hide scrollbar Firefox */
+  scrollbar-width: none;
   padding-bottom: 10px;
 }
 
 .date-nav-list::-webkit-scrollbar {
-  display: none; /* Hide scrollbar Chrome/Safari */
+  display: none;
 }
 
 .date-nav-item {
   background: none;
   border: none;
   padding: 12px 0;
-  color: #a7c0dc;
+  color: var(--cv-text-muted);
   font-size: 18px;
   font-weight: 500;
   cursor: pointer;
@@ -234,10 +187,9 @@
 }
 
 .date-nav-item.is-active {
-  color: #3b9dfa; /* Your bright blue from the screenshot */
+  color: var(--cv-action);
 }
 
-/* The Blue Underline */
 .date-nav-item.is-active::after {
   content: "";
   position: absolute;
@@ -245,14 +197,14 @@
   left: 0;
   width: 100%;
   height: 4px;
-  background: #3b9dfa;
+  background: var(--cv-action);
 }
 
 .nav-arrow {
   background: none;
   border: none;
-  color: #5a7a9d;
-  font-size: 24px;
+  color: var(--cv-text-muted);
+  font-size: 17px;
   cursor: pointer;
   opacity: 0.6;
 }
@@ -268,7 +220,6 @@
   margin: 0 0 40px 0;
 }
 
-/* --- Screenings Grid & Cards --- */
 .screenings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -276,7 +227,9 @@
 }
 
 .screening-card-v2 {
-  background: rgba(7, 29, 52, 0.6);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
   border: 1px solid rgba(90, 122, 157, 0.3);
   display: flex;
   flex-direction: column;
@@ -295,15 +248,15 @@
 
 .screening-card-v2__time {
   margin: 0 0 8px;
-  color: #f2f8ff;
-  font-size: 28px;
+  color: var(--cv-text-primary);
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .screening-card-v2__hall {
   margin: 0;
-  color: #bfd3ea;
+  color: var(--cv-text-muted);
   font-size: 16px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -311,14 +264,13 @@
 
 .screening-card-v2__type {
   margin: 4px 0 0;
-  color: #8ea0b5;
+  color: var(--cv-text-muted);
   font-size: 15px;
   font-weight: 700;
 }
 
-/* --- The Book Now Button Section --- */
 .screening-card-v2__book-btn {
-  background: #0066cc; /* Standard Cinema Blue */
+  background: var(--cv-action);
   color: #ffffff;
   text-decoration: none;
   padding: 14px 20px;
@@ -331,7 +283,7 @@
 }
 
 .screening-card-v2__book-btn:hover {
-  background: #0077ee;
+  background: var(--cv-action-hover);
 }
 
 .arrow-icon {
@@ -339,85 +291,28 @@
   font-size: 18px;
 }
 
-/* Empty state styling */
 .movie-detail-screenings__empty {
-  color: #8ea0b5;
+  color: var(--cv-text-muted);
   font-size: 18px;
   text-align: center;
   padding: 40px;
 }
 
-/* Responsive adjustments */
-@media (max-width: 768px) {
-  .screenings-grid {
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 16px;
-  }
-  
-  .screening-card-v2__time {
-    font-size: 22px;
-  }
+@media (max-width: 960px) {
+  .movie-detail-shell { grid-template-columns: 220px minmax(0, 1fr); gap: 26px; }
+  .movie-detail-body { grid-template-columns: 1fr; }
+  .movie-detail-meta { flex-direction: row; flex-wrap: wrap; gap: 20px; }
+}
+@media (max-width: 650px) {
+  .movie-detail-shell { grid-template-columns: 1fr; gap: 12px; }
+  .movie-detail-left { width: min(200px, 65%); margin: auto; }
+  .movie-detail-title { margin-bottom: 24px; }
+  .movie-detail-info { gap: 18px; }
+  .date-nav-wrapper { padding: 0; gap: 8px; }
+  .date-nav-list { gap: 20px; }
+  .screenings-grid { gap: 14px; }
 }
 
-@media (max-width: 1200px) {
-  .movie-detail-page {
-    padding: 40px 32px 32px;
-  }
-
-  .movie-detail-shell {
-    grid-template-columns: 260px minmax(0, 1fr);
-    gap: 48px;
-  }
-
-  .movie-detail-body {
-    gap: 44px;
-  }
-
-  .movie-detail-row p,
-  .movie-detail-meta-group p {
-    font-size: 21px;
-  }
-}
-
-@media (max-width: 860px) {
-  .movie-detail-page {
-    padding: 24px 18px 28px;
-  }
-
-  .movie-detail-shell {
-    grid-template-columns: 1fr;
-    gap: 28px;
-  }
-
-  .movie-detail-left {
-    max-width: 260px;
-    gap: 18px;
-    padding-top: 0;
-  }
-
-  .movie-detail-main {
-    padding-top: 0;
-  }
-
-  .movie-detail-title {
-    margin-bottom: 28px;
-    font-size: clamp(38px, 10vw, 58px);
-    max-width: none;
-  }
-
-  .movie-detail-body {
-    grid-template-columns: 1fr;
-    gap: 30px;
-  }
-
-  .movie-detail-row p,
-  .movie-detail-meta-group p {
-    font-size: 18px;
-  }
-
-  .movie-detail-row--synopsis p {
-    max-width: none;
-  }
-
-  
-}
+.date-nav-wrapper[hidden], .date-nav-wrapper:has(.date-nav-item:only-child) .nav-arrow { display: none; }
+.nav-arrow { font-size: 28px; width: 40px; min-height: 42px; flex-shrink: 0; color: var(--cv-link); }
+.date-nav-list { padding: 5px; }

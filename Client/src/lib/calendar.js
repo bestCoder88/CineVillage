@@ -1,3 +1,5 @@
+import { CINEMA_TIME_ZONE } from "./date.js";
+
 const DEFAULT_EVENT_DURATION_MINS = 120;
 
 function normalizeDate(value) {
@@ -55,6 +57,7 @@ export function buildGoogleCalendarUrl(event) {
 
   const params = new URLSearchParams({
     action: "TEMPLATE",
+    ctz: CINEMA_TIME_ZONE,
     text: event.title || "CineVillage Movie",
     dates: `${event.startUtc}/${event.endUtc}`,
     details: event.description || "",

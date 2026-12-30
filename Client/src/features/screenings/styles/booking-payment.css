@@ -13,15 +13,15 @@
 .booking-payment-header h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(42px, 5vw, 58px);
-  line-height: 0.95;
-  color: #eef6ff;
+  font-size: clamp(30px, 4vw, 40px);
+  line-height: 1.15;
+  color: var(--cv-text-primary);
 }
 
 .booking-payment-header p {
   margin: 18px 0 0;
-  color: #9fb8d6;
-  font-size: 19px;
+  color: var(--cv-text-muted);
+  font-size: 16px;
 }
 
 .booking-payment-layout {
@@ -38,15 +38,15 @@
 
 .booking-payment-card {
   border: 1px solid rgba(90, 122, 157, 0.34);
-  background: rgba(3, 16, 35, 0.45);
+  background: #fff;
   border-radius: 14px;
   padding: 20px;
 }
 
 .booking-payment-card h2 {
   margin: 0 0 16px;
-  color: #eef6ff;
-  font-size: 34px;
+  color: var(--cv-text-primary);
+  font-size: 22px;
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -68,8 +68,8 @@
 }
 
 .booking-field span {
-  color: #a8bfd9;
-  font-size: 18px;
+  color: var(--cv-text-muted);
+  font-size: 14px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -77,15 +77,15 @@
 .booking-field input {
   width: 100%;
   border: 1px solid rgba(65, 108, 152, 0.55);
-  background: rgba(8, 30, 56, 0.9);
-  color: #ecf5ff;
+  background: #fff;
+  color: var(--cv-text-primary);
   border-radius: 10px;
   padding: 13px 12px;
   font-size: 15px;
 }
 
 .booking-field input::placeholder {
-  color: #6e8bad;
+  color: var(--cv-text-muted);
 }
 
 .booking-field input:focus {
@@ -101,7 +101,7 @@
 
 .booking-method-option {
   border: 1px solid rgba(73, 113, 154, 0.55);
-  background: rgba(8, 30, 56, 0.65);
+  background: #fff;
   border-radius: 12px;
   padding: 10px;
   display: grid;
@@ -118,12 +118,13 @@
 }
 
 .booking-method-option input {
-  accent-color: #59b8ff;
+  accent-color: var(--cv-action);
   margin: 0;
 }
 
 .booking-method-option.is-active {
-  border-color: #4db8ff;
+  background: var(--cv-soft);
+  border-color: var(--cv-action);
   box-shadow: 0 0 0 1px rgba(77, 184, 255, 0.45) inset;
 }
 
@@ -141,15 +142,15 @@
 }
 
 .booking-method-label {
-  color: #deebf9;
-  font-size: 18px;
+  color: var(--cv-text-primary);
+  font-size: 14px;
   font-weight: 600;
   text-align: center;
 }
 
 .booking-summary-card {
   border: 1px solid rgba(90, 122, 157, 0.34);
-  background: rgba(3, 16, 35, 0.45);
+  background: #fff;
   border-radius: 14px;
   padding: 20px;
   display: grid;
@@ -160,13 +161,13 @@
 
 .booking-summary-meta p {
   margin: 2px 0 0;
-  color: #eef6ff;
+  color: var(--cv-text-primary);
 }
 
 .booking-payment-label {
   display: block;
-  color: #8fa9c7;
-  font-size: 18px;
+  color: var(--cv-text-muted);
+  font-size: 14px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -181,12 +182,12 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  color: #c7d9ed;
-  font-size: 18px;
+  color: var(--cv-text-muted);
+  font-size: 14px;
 }
 
 .booking-summary-line strong {
-  color: #f1f8ff;
+  color: var(--cv-text-primary);
   font-size: 20px;
 }
 
@@ -196,17 +197,17 @@
 
 .booking-summary-total span,
 .booking-summary-total strong {
-  color: #52b7ff;
+  color: var(--cv-action);
 }
 
 .booking-pay-now-btn {
   margin-top: 8px;
-  border: 1px solid #f1f6fd;
-  background: #f1f6fd;
-  color: #081d35;
+  border: 1px solid var(--cv-action);
+  background: var(--cv-action);
+  color: #fff;
   border-radius: 10px;
   min-height: 48px;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -226,7 +227,7 @@
 }
 
 .booking-payment-link--muted {
-  color: #c6d7ea;
+  color: var(--cv-text-muted);
   background: transparent;
 }
 
@@ -238,7 +239,7 @@
   margin: 0;
   border: 2px solid #ff3347;
   background: rgba(255, 51, 71, 0.18);
-  color: #ffdde1;
+  color: #ae243c;
   padding: 12px 14px;
   font-size: 15px;
   font-weight: 700;
@@ -251,8 +252,8 @@
 
 .booking-payment-success {
   border: 1px solid rgba(76, 175, 80, 0.5);
-  background: rgba(24, 66, 34, 0.34);
-  color: #e6ffe9;
+  background: #e5faf1;
+  color: #087354;
   padding: 10px 12px;
 }
 
@@ -292,4 +293,10 @@
   .booking-summary-card {
     padding: 14px;
   }
+}
+
+@media (max-width: 760px) {
+  .booking-method-option { grid-template-columns: auto 68px 1fr; align-items: center; }
+  .booking-method-label { text-align: left; }
+  .booking-field input { font-size: 16px; }
 }

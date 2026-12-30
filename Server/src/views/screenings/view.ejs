@@ -160,7 +160,7 @@
       <div class="info-value"><%= screening.hall.name %></div>
       <div class="info-label">Rating/Genre:</div>
       <div class="info-value"><%= screening.movie.rating %> / <%= screening.movie.genre %></div>
-      <div class="info-label">Start Time:</div>
+      <div class="info-label">Start Time (SGT):</div>
       <div class="info-value"><%= new Date(screening.startAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %></div>
       <div class="info-label">Scheduled End:</div>
       <div class="info-value"><%= new Date(screening.endAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) %></div>

@@ -2,6 +2,7 @@ const { success, fail } = require("../../utils/apiResponse");
 const Movie = require("../../models/Movie");
 const {
   asyncHandler,
+  HttpError,
   requireEntity,
 } = require("../../utils/controllerHelpers");
 const {
@@ -13,6 +14,16 @@ const {
   getPriceByHallTypeWithConfig,
 } = require("../../services/screeningService");
 const { getOperationConfig } = require("../../services/operationsService");
+
+const publicStatuses = [MOVIE_STATUS.NOW_SHOWING, MOVIE_STATUS.COMING_SOON];
+
+async function requirePublicMovie(id) {
+  const movie = await requireEntity(Movie, id, "Movie");
+  if (!publicStatuses.includes(movie.status)) {
+    throw new HttpError(404, "Movie not found");
+  }
+  return movie;
+}
 
 function buildPosterUrl(baseUrl, posterImage) {
   const value = String(posterImage || "").trim();
@@ -56,7 +67,7 @@ exports.listMovies = asyncHandler(async (req, res) => {
   try {
     const movies = await getMoviesWithActiveScreenings({
       status: {
-        $in: [MOVIE_STATUS.NOW_SHOWING, MOVIE_STATUS.COMING_SOON],
+        $in: publicStatuses,
       },
     });
     const moviesWithPosterUrl = movies.map((movie) =>
@@ -78,7 +89,7 @@ exports.listMovies = asyncHandler(async (req, res) => {
 // Returns one movie by id with API-ready poster URL.
 exports.getMovieById = asyncHandler(async (req, res) => {
   const baseUrl = `${req.protocol}://${req.get("host")}`;
-  const movie = await requireEntity(Movie, req.params.id, "Movie");
+  const movie = await requirePublicMovie(req.params.id);
 
   return success(res, {
     message: "Movie fetched successfully",
@@ -91,7 +102,7 @@ exports.getMovieScreenings = asyncHandler(async (req, res) => {
   const now = new Date();
   const safeLimit = parseLimit(req.query.limit);
 
-  await requireEntity(Movie, req.params.id, "Movie");
+  await requirePublicMovie(req.params.id);
 
   const { screenings } = await getScreeningsWithFilters({
     movieId: req.params.id,
@@ -102,7 +113,7 @@ exports.getMovieScreenings = asyncHandler(async (req, res) => {
     now,
     includeCancelled: false,
   });
-  const operationConfig = await getOperationConfig();
+  const operationConfig = await getOperationConfig({ createIfMissing: false });
 
   const normalized = screenings
     .map((screening) => {

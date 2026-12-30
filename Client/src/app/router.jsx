@@ -17,8 +17,10 @@ export const router = createBrowserRouter([
     path: "/",
     element: <AppShell />,
     children: [
-      // Default entry.
-      { index: true, element: <Navigate to="/movies" replace /> },
+      // Movie browsing.
+      { path: "movies", element: <MovieList /> },
+      // Movie detail with screening list
+      { path: "movies/:movieId/screenings", element: <MovieDetail /> },
 
       // Public auth pages.
       { path: "login", element: <LoginPage /> },
@@ -31,14 +33,10 @@ export const router = createBrowserRouter([
           </RequireAuth>
         ),
         children: [
-          // Movie browsing.
-          { path: "movies", element: <MovieList /> },
+          { index: true, element: <Navigate to="/movies" replace /> },
           { path: "tickets", element: <BookingHistory /> },
           { path: "profile", element: <ProfilePage /> },
           { path: "logout", element: <LogoutPage /> },
-          // Movie detail with screening list
-          { path: "movies/:movieId/screenings", element: <MovieDetail /> },
-
           // Seat selection page for a selected screening.
           {
             path: "screenings/:screeningId/seats",

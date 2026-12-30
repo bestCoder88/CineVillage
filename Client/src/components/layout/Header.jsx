@@ -1,24 +1,25 @@
-import { Link } from "react-router-dom";
-import { APP_NAME } from "../../config/constants";
+import { Link, NavLink } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 
 export function Header() {
+  const { isAuthenticated } = useAuth();
   return (
     <header className="cv-header">
       <div className="cv-header__inner">
-        <Link to="#" className="cv-logo">
-          {APP_NAME}
+        <Link to="/movies" className="cv-logo">
+          <img src="/ticket.svg" alt="" width="38" height="38" />
+          <span>Cine<span>Village</span></span>
         </Link>
-
         <nav className="cv-nav" aria-label="Main">
-          <Link to="/movies" className="cv-nav__link">
-            MOVIES
-          </Link>
-          <Link to="/tickets" className="cv-nav__link">
-            MY BOOKINGS
-          </Link>
-          <Link to="/profile" className="cv-nav__link">
-            PROFILE
-          </Link>
+          <NavLink to="/movies">Movies</NavLink>
+          {isAuthenticated ? (
+            <>
+              <NavLink to="/tickets">My bookings</NavLink>
+              <NavLink to="/profile">Profile</NavLink>
+            </>
+          ) : (
+            <NavLink className="cv-nav-login" to="/login">Log in</NavLink>
+          )}
         </nav>
       </div>
     </header>

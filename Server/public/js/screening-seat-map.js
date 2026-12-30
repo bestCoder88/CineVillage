@@ -14,7 +14,8 @@
     if (!isoString) return "";
     const date = new Date(isoString);
     if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleString("en-US", {
+    return date.toLocaleString("en-GB", {
+      timeZone: "Asia/Singapore",
       dateStyle: "medium",
       timeStyle: "medium",
     });

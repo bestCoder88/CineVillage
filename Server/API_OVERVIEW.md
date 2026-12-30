@@ -15,14 +15,6 @@ Base path: `/api`
 - `POST /api/auth/tokens`
   Login with customer credentials and return access token.
 
-## Protected Endpoints
-
-- `DELETE /api/auth/tokens/current`
-  Logout current token/session.
-
-- `DELETE /api/customers/me`
-  Delete the currently authenticated customer account.
-
 - `GET /api/movies`
   Get movie list for customer browsing.
 
@@ -31,6 +23,14 @@ Base path: `/api`
 
 - `GET /api/movies/:id/screenings`
   Get screenings for a specific movie.
+
+## Protected Endpoints
+
+- `DELETE /api/auth/tokens/current`
+  Logout current token/session.
+
+- `DELETE /api/customers/me`
+  Delete the currently authenticated customer account.
 
 - `GET /api/screenings/:id`
   Get details of one screening (includes ticket price).
